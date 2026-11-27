@@ -12,7 +12,7 @@ export const CONFIG = {
     // SOSTITUISCI QUESTI DUE VALORI CON LE TUE CHIAVI PUBBLICHE SUPABASE
     // (Project Settings -> API -> Project URL & anon public key)
     // =========================================================================
-    SUPABASE_URL: 'https://' + 'orgkaqcxqgrxmcvvatxc.supabase.co',
+    SUPABASE_URL: 'https://orgkaqcxqgrxmcvvatxc.supabase.co',
     SUPABASE_ANON_KEY: 'sb_publishable_Ad1CNnUot_AwzUQan6dvbw_f1P4mXoO',
 
     // Dominio sintetico invisibile all'utente per gestire Supabase Auth per nome

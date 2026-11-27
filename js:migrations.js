@@ -1,0 +1,142 @@
+/**
+ * GESTIONE SCHEMA VERSION & MIGRAZIONI NON DISTRUTTIVE
+ * Garantisce che futuri aggiornamenti dell'app non corrompano né perdano mai i dati.
+ */
+
+import { CONFIG } from './config.js?v=1';
+
+export const CURRENT_SCHEMA_VERSION = CONFIG.SCHEMA_VERSION;
+
+export const DEFAULT_SETTINGS = {
+    schema_version: CURRENT_SCHEMA_VERSION,
+    theme: 'dark',
+    sound_enabled: true,
+    reminder_enabled: true,
+    reminder_time: '21:30',
+    reminder_personality: 'gentile',
+    demo_active: false
+};
+
+/**
+ * Normalizza in sicurezza una categoria assicurando tipi e campi validi.
+ */
+export function normalizeCategory(cat, index = 0) {
+    const type = cat.type === 'numeric' ? 'numeric' : 'semaphore';
+    const frequency = cat.frequency === 'flexible' ? 'flexible' : 'daily';
+    const step = Number(cat.step) > 0 ? Number(cat.step) : 15;
+    let chips = Array.isArray(cat.quick_chips) ? cat.quick_chips : [];
+    chips = chips.map(Number).filter(n => Number.isFinite(n) && n > 0);
+    if (type === 'numeric' && chips.length === 0) {
+        chips = [step, step * 2, step * 3, step * 4];
+    }
+
+    return {
+        id: String(cat.id || `cat_${Date.now()}_${index}`),
+        name: String(cat.name || 'Nuova abitudine').trim(),
+        icon: String(cat.icon || (type === 'numeric' ? '📊' : '●')).trim(),
+        type,
+        frequency,
+        unit: type === 'numeric' ? String(cat.unit || 'min').trim() : '',
+        step: type === 'numeric' ? step : 1,
+        quick_chips: type === 'numeric' ? chips : [],
+        target: type === 'numeric' && cat.target !== null && cat.target !== '' && Number.isFinite(Number(cat.target))
+            ? Number(cat.target)
+            : null,
+        color: String(cat.color || '#60A5FA'),
+        sort_order: Number.isFinite(Number(cat.sort_order)) ? Number(cat.sort_order) : index + 1
+    };
+}
+
+/**
+ * Registro delle migrazioni incrementali.
+ * Quando in futuro porterai SCHEMA_VERSION a 2, aggiungi qui la chiave `2: (state) => { ... }`
+ * senza mai rimuovere campi esistenti.
+ */
+const MIGRATIONS = {
+    1: (state) => {
+        state.settings = {
+            ...DEFAULT_SETTINGS,
+            ...(state.settings || {}),
+            schema_version: 1
+        };
+        state.categories = (state.categories || [])
+            .map((c, idx) => normalizeCategory(c, idx))
+            .sort((a, b) => a.sort_order - b.sort_order);
+        return state;
+    }
+};
+
+/**
+ * Applica in sequenza tutte le migrazioni necessarie sullo stato caricato da Supabase.
+ */
+export function migrateStateIfNeeded(rawState) {
+    const state = {
+        settings: { ...DEFAULT_SETTINGS, ...(rawState.settings || {}) },
+        categories: Array.isArray(rawState.categories) ? [...rawState.categories] : [],
+        entries: Array.isArray(rawState.entries) ? [...rawState.entries] : [],
+        notes: Array.isArray(rawState.notes) ? [...rawState.notes] : []
+    };
+
+    const startVersion = Number(state.settings.schema_version) || 0;
+    let version = startVersion;
+    let migrated = false;
+
+    while (version < CURRENT_SCHEMA_VERSION) {
+        const nextVersion = version + 1;
+        if (typeof MIGRATIONS[nextVersion] === 'function') {
+            MIGRATIONS[nextVersion](state);
+        }
+        version = nextVersion;
+        state.settings.schema_version = version;
+        migrated = true;
+    }
+
+    // Normalizzazione difensiva sempre attiva
+    state.categories = state.categories
+        .map((c, idx) => normalizeCategory(c, idx))
+        .sort((a, b) => a.sort_order - b.sort_order);
+
+    return { state, migrated };
+}
+
+/**
+ * Valida e aggiorna un payload JSON importato da Backup prima del ripristino su Supabase.
+ */
+export function migrateBackupPayload(payload) {
+    if (!payload || typeof payload !== 'object') {
+        throw new Error('File di backup non valido.');
+    }
+
+    const rawCategories = Array.isArray(payload.categories) ? payload.categories : [];
+    const rawEntries = Array.isArray(payload.entries) ? payload.entries : [];
+    const rawNotes = Array.isArray(payload.notes) ? payload.notes : [];
+
+    const { state } = migrateStateIfNeeded({
+        settings: {
+            ...DEFAULT_SETTINGS,
+            ...(payload.settings || {}),
+            schema_version: Number(payload.schema_version || payload.settings?.schema_version || 1)
+        },
+        categories: rawCategories,
+        entries: rawEntries
+            .filter(e => e && e.entry_date && e.category_id)
+            .map(e => ({
+                entry_date: String(e.entry_date).slice(0, 10),
+                category_id: String(e.category_id),
+                value_color: ['red', 'yellow', 'green'].includes(e.value_color) ? e.value_color : null,
+                value_num: e.value_num !== null && e.value_num !== undefined && e.value_num !== ''
+                    ? Number(e.value_num)
+                    : null,
+                is_demo: Boolean(e.is_demo)
+            })),
+        notes: rawNotes
+            .filter(n => n && n.entry_date && typeof n.note === 'string')
+            .map(n => ({
+                entry_date: String(n.entry_date).slice(0, 10),
+                note: n.note,
+                is_demo: Boolean(n.is_demo)
+            }))
+    });
+
+    return state;
+}

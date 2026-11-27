@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Semaforo — Oneto Habit Tracker</title>
+    <meta name="description" content="Habit tracker serale, gentile e orientato al lungo periodo con Oneto l'Okapi.">
+    <meta name="theme-color" content="#0E1117" id="meta-theme-color">
+
+    <!-- PWA iOS & Android -->
+    <link rel="manifest" href="manifest.json?v=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Semaforo">
+    <link id="apple-touch-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23161B24'/%3E%3Ccircle cx='90' cy='96' r='54' fill='%237A342C'/%3E%3Ccircle cx='72' cy='92' r='6' fill='%23FFF'/%3E%3Ccircle cx='108' cy='92' r='6' fill='%23FFF'/%3E%3Cellipse cx='90' cy='116' rx='24' ry='16' fill='%23DFC1AD'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23161B24'/%3E%3Cpath d='M18 14 L24 26 M46 14 L40 26' stroke='%238C3F35' stroke-width='4' stroke-linecap='round'/%3E%3Cellipse cx='16' cy='27' rx='8' ry='5' transform='rotate(-22 16 27)' fill='%237A342C'/%3E%3Cellipse cx='48' cy='27' rx='8' ry='5' transform='rotate(22 48 27)' fill='%237A342C'/%3E%3Ccircle cx='32' cy='35' r='18' fill='%237A342C'/%3E%3Cellipse cx='32' cy='43' rx='10' ry='7' fill='%23DFC1AD'/%3E%3Ccircle cx='25' cy='33' r='2.5' fill='%23FFF'/%3E%3Ccircle cx='39' cy='33' r='2.5' fill='%23FFF'/%3E%3C/svg%3E">
+
+    <!-- Applica subito il tema salvato per evitare flash luminosi -->
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('oneto_theme');
+                if (saved === 'light' || saved === 'dark') {
+                    document.documentElement.setAttribute('data-theme', saved);
+                    const meta = document.getElementById('meta-theme-color');
+                    if (meta) meta.setAttribute('content', saved === 'light' ? '#F6F4EF' : '#0E1117');
+                }
+            } catch (_) {}
+        })();
+    </script>
+
+    <!-- Stili con cache-busting -->
+    <link rel="stylesheet" href="css/tokens.css?v=1">
+    <link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+    <!-- Banner Notifica Push simulata in-app (Oneto Duolingo-style) -->
+    <div id="oneto-push-banner" class="push-banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- Contenitore Toast discreti -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Canvas Confetti discreti -->
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+    <!-- Popover fluttuante modifica rapida storico -->
+    <div id="cell-popover-backdrop" class="popover-backdrop hidden"></div>
+    <div id="cell-popover" class="cell-popover hidden" role="dialog" aria-modal="true" aria-label="Modifica rapida"></div>
+
+    <!-- Modale generico (creazione/modifica categorie, conferme) -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+        <div id="modal-box" class="modal-box" role="dialog" aria-modal="true"></div>
+    </div>
+
+    <!-- Root principale dell'applicazione -->
+    <div id="app-root" class="app-root">
+        <div class="boot-loader">
+            <div class="boot-spinner"></div>
+            <p>Oneto sta preparando il tuo spazio…</p>
+        </div>
+    </div>
+
+    <!-- Supabase JS v2 via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Entrypoint ES Module con cache-busting -->
+    <script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>

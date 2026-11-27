@@ -1,0 +1,20 @@
+{
+  "name": "Semaforo — Oneto Habit Tracker",
+  "short_name": "Semaforo",
+  "description": "Habit tracker serale e gentile con Oneto l'Okapi. Zero streak, solo costanza sul lungo periodo.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E1117",
+  "theme_color": "#0E1117",
+  "lang": "it",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23161B24'/%3E%3Ccircle cx='256' cy='256' r='205' fill='%231F2633'/%3E%3Cpath d='M188 128 L216 196 M324 128 L296 196' stroke='%238A3E34' stroke-width='20' stroke-linecap='round'/%3E%3Ccircle cx='184' cy='122' r='14' fill='%23DFC1AD'/%3E%3Ccircle cx='328' cy='122' r='14' fill='%23DFC1AD'/%3E%3Cellipse cx='144' cy='214' rx='54' ry='30' transform='rotate(-22 144 214)' fill='%237A342C'/%3E%3Cellipse cx='148' cy='216' rx='32' ry='15' transform='rotate(-22 148 216)' fill='%23C99787'/%3E%3Cellipse cx='368' cy='214' rx='54' ry='30' transform='rotate(22 368 214)' fill='%237A342C'/%3E%3Cellipse cx='364' cy='216' rx='32' ry='15' transform='rotate(22 364 216)' fill='%23C99787'/%3E%3Crect x='176' y='342' width='160' height='84' rx='36' fill='%236A2B24'/%3E%3Cpath d='M190 364 H238 M274 364 H322 M186 388 H242 M270 388 H326' stroke='%23F3EFEA' stroke-width='10' stroke-linecap='round'/%3E%3Ccircle cx='256' cy='268' r='108' fill='%237A342C'/%3E%3Cellipse cx='256' cy='318' rx='62' ry='44' fill='%23E3C7B3'/%3E%3Ccircle cx='216' cy='252' r='14' fill='%23181414'/%3E%3Ccircle cx='211' cy='247' r='5' fill='%23FFFFFF'/%3E%3Ccircle cx='296' cy='252' r='14' fill='%23181414'/%3E%3Ccircle cx='291' cy='247' r='5' fill='%23FFFFFF'/%3E%3Cpath d='M234 328 Q256 346 278 328' fill='none' stroke='%235B2B24' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='236' cy='302' r='5' fill='%235B2B24'/%3E%3Ccircle cx='276' cy='302' r='5' fill='%235B2B24'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

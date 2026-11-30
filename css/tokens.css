@@ -1,101 +1,102 @@
 /* ============================================================================
    DESIGN TOKENS — SEMAFORO (Oneto Habit Tracker)
-   Dark Mode serale rilassante di default + Light Mode calda
+   Palette originale "Crepuscolo & Lavagna Calda" — minimale, tattile, industriale
    ============================================================================ */
 
 :root {
-    /* Tipografia di sistema nitida su iOS e Android */
     --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-    /* Raggi e spaziature */
-    --radius-xs: 8px;
-    --radius-sm: 12px;
-    --radius-md: 18px;
-    --radius-lg: 24px;
+    /* Geometrie più nette e coerenti con lo stile industriale minimale */
+    --radius-xs: 6px;
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 18px;
     --radius-pill: 999px;
 
-    /* Safe Area iPhone (notch & home indicator) */
+    /* Safe Area iPhone */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --nav-height: 68px;
 
-    /* Transizioni morbide */
+    /* Transizioni asciutte e precise */
     --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-    --t-fast: 150ms;
-    --t-med: 260ms;
+    --t-fast: 140ms;
+    --t-med: 240ms;
 
-    /* Colori Semaforo (armoniosi, non accecanti di sera) */
-    --sem-red: #E05A5A;
-    --sem-red-glow: rgba(224, 90, 90, 0.42);
-    --sem-red-soft: rgba(224, 90, 90, 0.16);
+    /* Luci del Semaforo (Corallo, Senape caldo, Salvia brillante) */
+    --sem-red: #D65D57;
+    --sem-red-glow: rgba(214, 93, 87, 0.44);
+    --sem-red-soft: rgba(214, 93, 87, 0.16);
 
-    --sem-yellow: #EAB348;
-    --sem-yellow-glow: rgba(234, 179, 72, 0.42);
-    --sem-yellow-soft: rgba(234, 179, 72, 0.16);
+    --sem-yellow: #DFAA3E;
+    --sem-yellow-glow: rgba(223, 170, 62, 0.42);
+    --sem-yellow-soft: rgba(223, 170, 62, 0.16);
 
-    --sem-green: #46B882;
-    --sem-green-glow: rgba(70, 184, 130, 0.42);
-    --sem-green-soft: rgba(70, 184, 130, 0.16);
+    --sem-green: #47A97C;
+    --sem-green-glow: rgba(71, 169, 124, 0.42);
+    --sem-green-soft: rgba(71, 169, 124, 0.16);
 
-    /* Palette Okapi (accento caldo) */
+    /* Palette Okapi */
     --okapi-mahogany: #7A342C;
-    --okapi-sand: #E3C7B3;
+    --okapi-sand: #E6CEBC;
 }
 
-/* DARK MODE (Default — rilassante per il check-in serale) */
+/* DARK MODE — Lavagna grafite caldo + bordi sabbia/ottone spazzolato */
 :root,
 [data-theme="dark"] {
-    --bg-canvas: #0E1117;
-    --bg-elevated: #161B24;
-    --bg-card: #1B212C;
-    --bg-card-hover: #212836;
-    --bg-input: #121720;
-    --bg-subtle: rgba(255, 255, 255, 0.05);
-    --bg-glass: rgba(22, 27, 36, 0.86);
+    --bg-canvas: #121417;
+    --bg-elevated: #171B20;
+    --bg-card: #1A1E24;
+    --bg-card-hover: #20252D;
+    --bg-input: #13161B;
+    --bg-recessed: #0F1216;
+    --bg-subtle: rgba(218, 194, 162, 0.06);
+    --bg-glass: rgba(18, 20, 23, 0.88);
 
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.16);
+    --border-subtle: rgba(218, 194, 162, 0.13);
+    --border-strong: rgba(218, 194, 162, 0.25);
 
-    --text-primary: #F2F4F8;
-    --text-secondary: #9CA6B8;
-    --text-muted: #6C7689;
+    --text-primary: #F1ECE4;
+    --text-secondary: #A69F95;
+    --text-muted: #706B63;
 
-    --accent: #D98A6C;
-    --accent-soft: rgba(217, 138, 108, 0.16);
-    --accent-text: #14100E;
+    --accent: #C87D55;
+    --accent-soft: rgba(200, 125, 85, 0.16);
+    --accent-text: #14100D;
 
-    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
-    --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.42);
-    --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.56);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.6);
 }
 
-/* LIGHT MODE (Carta calda e leggibile) */
+/* LIGHT MODE — Carta d'archivio / Gesso caldo */
 [data-theme="light"] {
-    --bg-canvas: #F6F4EF;
-    --bg-elevated: #FFFFFF;
-    --bg-card: #FFFFFF;
-    --bg-card-hover: #FAF8F4;
-    --bg-input: #F0EDE6;
-    --bg-subtle: rgba(24, 30, 42, 0.05);
-    --bg-glass: rgba(255, 255, 255, 0.88);
+    --bg-canvas: #F4F0E8;
+    --bg-elevated: #FBF9F4;
+    --bg-card: #FAF7F1;
+    --bg-card-hover: #F3EFE6;
+    --bg-input: #EFEAE0;
+    --bg-recessed: #E7E1D5;
+    --bg-subtle: rgba(29, 33, 39, 0.05);
+    --bg-glass: rgba(244, 240, 232, 0.90);
 
-    --border-subtle: rgba(24, 30, 42, 0.09);
-    --border-strong: rgba(24, 30, 42, 0.18);
+    --border-subtle: rgba(29, 33, 39, 0.11);
+    --border-strong: rgba(29, 33, 39, 0.22);
 
-    --text-primary: #1B202B;
-    --text-secondary: #5B6475;
-    --text-muted: #8A93A5;
+    --text-primary: #1D2127;
+    --text-secondary: #5B5954;
+    --text-muted: #88847B;
 
-    --accent: #A94F3C;
-    --accent-soft: rgba(169, 79, 60, 0.12);
-    --accent-text: #FFFFFF;
+    --accent: #B25E3B;
+    --accent-soft: rgba(178, 94, 59, 0.13);
+    --accent-text: #FAF7F1;
 
-    --sem-red: #D94B4B;
-    --sem-yellow: #D99B26;
-    --sem-green: #2F9E6B;
+    --sem-red: #C84B46;
+    --sem-yellow: #CA9223;
+    --sem-green: #2F8F63;
 
-    --shadow-sm: 0 2px 10px rgba(24, 30, 42, 0.06);
-    --shadow-md: 0 10px 28px rgba(24, 30, 42, 0.10);
-    --shadow-lg: 0 20px 44px rgba(24, 30, 42, 0.15);
+    --shadow-sm: 0 1px 3px rgba(29, 33, 39, 0.06);
+    --shadow-md: 0 10px 26px rgba(29, 33, 39, 0.10);
+    --shadow-lg: 0 20px 44px rgba(29, 33, 39, 0.14);
 }

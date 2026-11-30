@@ -1,7 +1,7 @@
 /**
  * APP CONTROLLER — SEMAFORO (Oneto Habit Tracker)
- * Gestisce stato UI, viste (Oggi / Storico / Impostazioni), feedback audio,
- * confetti discreti, demo 14 giorni, export CSV/JSON e calendario ricorrente .ics.
+ * Gestisce stato UI, Semaforo-Habitat di Oneto (progressione giorno + meteo GPS/manuale),
+ * viste Oggi / Storico / Impostazioni, export CSV/JSON e calendario .ics.
  */
 
 import { CONFIG, isSupabaseConfigured } from './config.js?v=1';
@@ -30,8 +30,10 @@ import {
     getOnetoMood,
     getRandomTapQuote,
     getReminderMessage,
-    renderOnetoSVG
-} from './mascot.js?v=1';
+    renderHabitatSVG,
+    renderOnetoSVG,
+    renderWeatherIconSVG
+} from './mascot.js?v=2';
 import { renderQuantitativeChart } from './charts.js?v=1';
 
 // ============================================================================
@@ -44,20 +46,23 @@ const appState = {
     profiles: [],
     selectedLoginSlug: null,
 
-    activeTab: 'today', // 'today' | 'history' | 'settings'
+    activeTab: 'today',
     selectedDate: getTodayStr(),
     customOnetoQuote: null,
     celebratedDate: null,
+
+    // Meteo habitat: mode = 'auto' | 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog'
+    weatherMode: loadSavedWeatherMode(),
+    weatherCondition: loadCachedWeatherCondition(),
 
     settings: null,
     categories: [],
     entries: [],
     notes: [],
 
-    // Controlli Storico
-    historyPeriod: 14, // 7 | 14 | 30 | 'all'
+    historyPeriod: 14,
     chartCategoryId: null,
-    chartType: 'line' // 'line' | 'bar'
+    chartType: 'line'
 };
 
 const rootEl = document.getElementById('app-root');
@@ -67,7 +72,128 @@ const popoverBackdrop = document.getElementById('cell-popover-backdrop');
 const popoverEl = document.getElementById('cell-popover');
 
 // ============================================================================
-// UTILITÀ DATE LOCALI (evita shift mezzanotte UTC in Italia)
+// PROGRESSIONE GIORNATA & METEO (OPEN-METEO GPS + OVERRIDE MANUALE)
+// ============================================================================
+function getCurrentDayTelemetry() {
+    const now = new Date();
+    const hours = now.getHours() + now.getMinutes() / 60;
+
+    let timePhase = 'night';
+    if (hours >= 6 && hours < 12) timePhase = 'morning';
+    else if (hours >= 12 && hours < 18) timePhase = 'afternoon';
+    else if (hours >= 18 && hours < 21.5) timePhase = 'evening';
+
+    // Progressione visiva continua della giornata (06:00 -> 00:00, o ciclo notturno)
+    let dayProgress = 0.5;
+    if (hours >= 6) {
+        dayProgress = Math.min(1, (hours - 6) / 18);
+    } else {
+        dayProgress = 0.08 + (hours / 6) * 0.12;
+    }
+
+    return { timePhase, dayProgress };
+}
+
+function loadSavedWeatherMode() {
+    try {
+        const v = localStorage.getItem('oneto_weather_mode');
+        if (['auto', 'clear', 'cloudy', 'rain', 'snow', 'fog'].includes(v)) return v;
+    } catch (_) {}
+    return 'clear';
+}
+
+function loadCachedWeatherCondition() {
+    try {
+        const mode = loadSavedWeatherMode();
+        if (mode !== 'auto') return mode;
+        const raw = localStorage.getItem('oneto_weather_cache');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed?.condition) return parsed.condition;
+        }
+    } catch (_) {}
+    return 'clear';
+}
+
+function mapWmoCodeToCondition(code) {
+    const c = Number(code);
+    if (c === 0 || c === 1) return 'clear';
+    if (c === 2 || c === 3) return 'cloudy';
+    if (c === 45 || c === 48) return 'fog';
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+    return 'rain';
+}
+
+async function syncAutoWeather(forceRefresh = false) {
+    if (appState.weatherMode !== 'auto') return;
+
+    // Usa cache locale se più recente di 30 minuti
+    if (!forceRefresh) {
+        try {
+            const raw = localStorage.getItem('oneto_weather_cache');
+            if (raw) {
+                const cached = JSON.parse(raw);
+                if (cached?.condition && Date.now() - cached.ts < 30 * 60 * 1000) {
+                    appState.weatherCondition = cached.condition;
+                    return;
+                }
+            }
+        } catch (_) {}
+    }
+
+    if (!('geolocation' in navigator)) {
+        showToast('Geolocalizzazione non disponibile: scegli il meteo manualmente.');
+        return;
+    }
+
+    return new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+                try {
+                    const { latitude, longitude } = pos.coords;
+                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(4)}&longitude=${longitude.toFixed(4)}&current=weather_code`;
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error('Meteo non raggiungibile');
+                    const data = await res.json();
+                    const condition = mapWmoCodeToCondition(data?.current?.weather_code);
+                    appState.weatherCondition = condition;
+                    try {
+                        localStorage.setItem('oneto_weather_cache', JSON.stringify({ condition, ts: Date.now() }));
+                    } catch (_) {}
+                    if (appState.authenticated && appState.activeTab === 'today') {
+                        renderCurrentView();
+                    }
+                    if (forceRefresh) showToast('Habitat allineato al meteo reale.');
+                } catch (_) {
+                    if (forceRefresh) showToast('Impossibile leggere il meteo ora.');
+                }
+                resolve();
+            },
+            () => {
+                if (forceRefresh) {
+                    showToast('Posizione non concessa: puoi scegliere il meteo a mano.');
+                }
+                resolve();
+            },
+            { timeout: 8000, maximumAge: 15 * 60 * 1000 }
+        );
+    });
+}
+
+function setWeatherMode(mode) {
+    appState.weatherMode = mode;
+    try { localStorage.setItem('oneto_weather_mode', mode); } catch (_) {}
+
+    if (mode === 'auto') {
+        syncAutoWeather(true);
+    } else {
+        appState.weatherCondition = mode;
+    }
+    renderCurrentView();
+}
+
+// ============================================================================
+// UTILITÀ DATE LOCALI
 // ============================================================================
 function formatLocalDate(date) {
     const y = date.getFullYear();
@@ -76,9 +202,7 @@ function formatLocalDate(date) {
     return `${y}-${m}-${d}`;
 }
 
-function getTodayStr() {
-    return formatLocalDate(new Date());
-}
+function getTodayStr() { return formatLocalDate(new Date()); }
 
 function parseLocalDate(iso) {
     const [y, m, d] = iso.split('-').map(Number);
@@ -122,7 +246,6 @@ function escapeHtml(str) {
     }[m]));
 }
 
-// Indici rapidi in memoria
 function buildEntriesMap() {
     const map = new Map();
     for (const e of appState.entries) {
@@ -146,7 +269,7 @@ function applyTheme(theme) {
     const t = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', t);
     const meta = document.getElementById('meta-theme-color');
-    if (meta) meta.setAttribute('content', t === 'light' ? '#F6F4EF' : '#0E1117');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#F4F0E8' : '#121417');
     try { localStorage.setItem('oneto_theme', t); } catch (_) {}
 }
 
@@ -156,7 +279,7 @@ function generateAppleTouchIconPNG() {
         canvas.width = 180;
         canvas.height = 180;
         const ctx = canvas.getContext('2d');
-        const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 184 184"><rect width="184" height="184" rx="40" fill="#161B24"/>${renderOnetoSVG('happy', 184).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`;
+        const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 184 184"><rect width="184" height="184" rx="40" fill="#171A1F"/>${renderOnetoSVG('happy', 184).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`;
         const img = new Image();
         img.onload = () => {
             ctx.drawImage(img, 0, 0, 180, 180);
@@ -177,7 +300,7 @@ function playSound(kind = 'tap') {
         if (audioCtx.state === 'suspended') audioCtx.resume();
 
         const now = audioCtx.currentTime;
-        const playTone = (freq, startOffset, duration, vol = 0.06) => {
+        const playTone = (freq, startOffset, duration, vol = 0.055) => {
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             osc.type = 'sine';
@@ -192,13 +315,13 @@ function playSound(kind = 'tap') {
         };
 
         if (kind === 'clear') {
-            playTone(320, 0, 0.11, 0.04);
+            playTone(320, 0, 0.1, 0.038);
         } else if (kind === 'complete') {
-            playTone(523.25, 0, 0.22, 0.055);
-            playTone(659.25, 0.09, 0.24, 0.055);
-            playTone(783.99, 0.18, 0.32, 0.06);
+            playTone(523.25, 0, 0.2, 0.05);
+            playTone(659.25, 0.09, 0.22, 0.05);
+            playTone(783.99, 0.18, 0.3, 0.055);
         } else {
-            playTone(587.33, 0, 0.12, 0.045);
+            playTone(587.33, 0, 0.11, 0.042);
         }
     } catch (_) {}
 }
@@ -212,13 +335,13 @@ function launchSubtleConfetti() {
     canvas.height = window.innerHeight * dpr;
     ctx.scale(dpr, dpr);
 
-    const colors = ['#46B882', '#EAB348', '#D98A6C', '#60A5FA', '#E5C9B6'];
-    const particles = Array.from({ length: 36 }, () => ({
-        x: window.innerWidth * (0.2 + Math.random() * 0.6),
-        y: window.innerHeight * 0.28,
-        vx: (Math.random() - 0.5) * 6,
-        vy: -3 - Math.random() * 5,
-        size: 4 + Math.random() * 4,
+    const colors = ['#47A97C', '#DFAA3E', '#C87D55', '#E6CEBC', '#D65D57'];
+    const particles = Array.from({ length: 32 }, () => ({
+        x: window.innerWidth * (0.22 + Math.random() * 0.56),
+        y: window.innerHeight * 0.26,
+        vx: (Math.random() - 0.5) * 5.5,
+        vy: -3 - Math.random() * 4.5,
+        size: 4 + Math.random() * 3.5,
         color: colors[Math.floor(Math.random() * colors.length)],
         life: 1,
         rot: Math.random() * Math.PI
@@ -233,8 +356,8 @@ function launchSubtleConfetti() {
             p.x += p.vx;
             p.y += p.vy;
             p.vy += 0.18;
-            p.life -= 0.016;
-            p.rot += 0.1;
+            p.life -= 0.017;
+            p.rot += 0.09;
             if (p.life > 0) {
                 alive = true;
                 ctx.save();
@@ -246,7 +369,7 @@ function launchSubtleConfetti() {
                 ctx.restore();
             }
         }
-        if (alive && frame < 95) {
+        if (alive && frame < 90) {
             requestAnimationFrame(tick);
         } else {
             ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -297,6 +420,7 @@ async function boot() {
             appState.profile = res.profile;
             await hydrateUserState();
             renderApp();
+            if (appState.weatherMode === 'auto') syncAutoWeather(false);
         } else {
             appState.authenticated = false;
             appState.profiles = res.profiles;
@@ -349,7 +473,7 @@ function renderUnconfiguredScreen() {
 }
 
 // ============================================================================
-// SCHERMATA 1: ACCESSO MULTI-PROFILO (FRANCESCO & DAVIDE)
+// SCHERMATA 1: ACCESSO MULTI-PROFILO
 // ============================================================================
 function renderLoginScreen(errorMessage = '') {
     const selectedProfile = appState.profiles.find(p => p.slug === appState.selectedLoginSlug) || null;
@@ -357,7 +481,7 @@ function renderLoginScreen(errorMessage = '') {
     rootEl.innerHTML = `
         <div class="login-screen">
             <div class="login-hero">
-                ${renderOnetoSVG(selectedProfile ? 'happy' : 'calm', 104)}
+                ${renderOnetoSVG(selectedProfile ? 'happy' : 'calm', 102)}
                 <h1>Semaforo</h1>
                 <p>Costanza gentile sul lungo periodo, senza pressioni. Scegli il tuo profilo per iniziare.</p>
             </div>
@@ -411,6 +535,7 @@ function renderLoginScreen(errorMessage = '') {
                 appState.selectedLoginSlug = null;
                 await hydrateUserState();
                 renderApp();
+                if (appState.weatherMode === 'auto') syncAutoWeather(false);
                 showToast(`Bentornato, ${appState.profile.display_name}!`);
             } catch (err) {
                 renderLoginScreen(err.message);
@@ -423,7 +548,7 @@ function renderAuthFormPanel(profile, errorMessage) {
     const isFirst = !profile.activated;
     return `
         <form id="auth-form" class="auth-panel">
-            <h2>${isFirst ? `Ciao ${escapeHtml(profile.display_name)} 👋` : `Bentornato, ${escapeHtml(profile.display_name)}`}</h2>
+            <h2>${isFirst ? `Ciao ${escapeHtml(profile.display_name)}` : `Bentornato, ${escapeHtml(profile.display_name)}`}</h2>
             <p class="auth-subtitle">
                 ${isFirst
                     ? 'Primo accesso: crea la tua password personale per proteggere il tuo spazio.'
@@ -454,7 +579,7 @@ function renderAuthFormPanel(profile, errorMessage) {
 }
 
 // ============================================================================
-// SHELL PRINCIPALE APP (TOP BAR + CONTENUTO + BOTTOM NAV)
+// SHELL PRINCIPALE APP
 // ============================================================================
 function renderApp() {
     const isDark = appState.settings.theme !== 'light';
@@ -464,7 +589,7 @@ function renderApp() {
         <div class="app-shell">
             <header class="top-bar">
                 <button class="profile-pill" id="switch-profile-btn" title="Cambia profilo / Esci">
-                    <span class="profile-dot" style="background:${escapeHtml(appState.profile.avatar_color || '#D98A6C')}">
+                    <span class="profile-dot" style="background:${escapeHtml(appState.profile.avatar_color || '#C87D55')}">
                         ${escapeHtml(appState.profile.display_name.charAt(0).toUpperCase())}
                     </span>
                     <span>${escapeHtml(appState.profile.display_name)}</span>
@@ -561,7 +686,7 @@ function renderCurrentView() {
 }
 
 // ============================================================================
-// VISTA 1: OGGI (CHECK-IN RAPIDO)
+// VISTA 1: OGGI (SEMAFORO-HABITAT + CHECK-IN RAPIDO)
 // ============================================================================
 function renderTodayView(container) {
     const dateStr = appState.selectedDate;
@@ -575,10 +700,14 @@ function renderTodayView(container) {
     let dailyDone = 0;
     let hasRed = false;
     let hasGreen = false;
+    const semCounts = { red: 0, yellow: 0, green: 0 };
 
-    for (const c of dailyCats) {
+    for (const c of appState.categories) {
         const e = entriesMap.get(`${dateStr}::${c.id}`);
-        if (isEntryFilled(c, e)) {
+        if (e?.value_color && semCounts[e.value_color] !== undefined) {
+            semCounts[e.value_color]++;
+        }
+        if (c.frequency === 'daily' && isEntryFilled(c, e)) {
             dailyDone++;
             if (e.value_color === 'red') hasRed = true;
             if (e.value_color === 'green') hasGreen = true;
@@ -590,17 +719,33 @@ function renderTodayView(container) {
     const mood = getOnetoMood({ dailyDone, dailyTotal, hasRed, hasGreen, isToday });
     const displayQuote = appState.customOnetoQuote || mood.quote;
 
+    const { timePhase, dayProgress } = getCurrentDayTelemetry();
+    const isLight = appState.settings.theme === 'light';
     const last7 = getDateSeriesEndingAt(dateStr, 7);
     const currentNote = notesMap.get(dateStr)?.note || '';
 
     container.innerHTML = `
-        <!-- Mascotte Oneto interattiva -->
-        <section class="mascot-card">
-            <button id="oneto-mascot-btn" class="mascot-btn" aria-label="Tocca Oneto">
-                ${renderOnetoSVG(mood.expression, 82)}
-            </button>
-            <div class="mascot-copy">
-                <div class="mascot-greeting">Oneto l'Okapi</div>
+        <!-- Semaforo-Habitat geometrico (zero scritte ora/meteo) -->
+        <section class="habitat-card">
+            <div class="habitat-stage-wrap">
+                <button id="oneto-mascot-btn" class="habitat-tap-area" aria-label="Tocca Oneto nell'habitat">
+                    ${renderHabitatSVG({
+                        expression: mood.expression,
+                        timePhase,
+                        dayProgress,
+                        weather: appState.weatherCondition,
+                        dailyDone,
+                        dailyTotal,
+                        semCounts,
+                        isLight
+                    })}
+                </button>
+                <button id="weather-trigger-btn" class="weather-icon-btn" aria-label="Imposta atmosfera meteo" title="Atmosfera meteo">
+                    ${renderWeatherIconSVG(appState.weatherCondition, 17)}
+                    ${appState.weatherMode === 'auto' ? '<span class="gps-dot" aria-hidden="true"></span>' : ''}
+                </button>
+            </div>
+            <div class="habitat-footer">
                 <p id="oneto-quote-text" class="mascot-quote">${escapeHtml(displayQuote)}</p>
             </div>
         </section>
@@ -660,6 +805,48 @@ function renderTodayView(container) {
     `;
 
     bindTodayEvents(dailyCats);
+}
+
+function openWeatherPopover(anchorEl) {
+    const options = [
+        { id: 'auto', label: 'GPS Auto' },
+        { id: 'clear', label: 'Sereno' },
+        { id: 'cloudy', label: 'Nuvoloso' },
+        { id: 'rain', label: 'Pioggia' },
+        { id: 'snow', label: 'Neve' },
+        { id: 'fog', label: 'Nebbia' }
+    ];
+
+    popoverEl.innerHTML = `
+        <div class="popover-title">Atmosfera habitat</div>
+        <div class="popover-date">Allinea con posizione o scegli a mano</div>
+        <div class="weather-picker-grid">
+            ${options.map(opt => `
+                <button class="weather-choice-btn ${appState.weatherMode === opt.id ? 'active' : ''}" data-w-mode="${opt.id}">
+                    ${renderWeatherIconSVG(opt.id, 18)}
+                    <span>${opt.label}</span>
+                </button>
+            `).join('')}
+        </div>
+    `;
+
+    popoverBackdrop.classList.remove('hidden');
+    popoverEl.classList.remove('hidden');
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popRect = popoverEl.getBoundingClientRect();
+    const left = Math.max(12, Math.min(window.innerWidth - popRect.width - 12, rect.right - popRect.width));
+    const top = Math.min(window.innerHeight - popRect.height - 16, rect.bottom + 8);
+    popoverEl.style.left = `${left}px`;
+    popoverEl.style.top = `${top}px`;
+
+    popoverEl.querySelectorAll('[data-w-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const mode = btn.dataset.wMode;
+            closePopover();
+            setWeatherMode(mode);
+        });
+    });
 }
 
 function isEntryFilled(category, entry) {
@@ -723,7 +910,6 @@ function renderHabitCard(cat, dateStr, entriesMap, last7) {
         `;
     }
 
-    // Categoria Quantitativa
     const val = entry && entry.value_num !== null && entry.value_num !== undefined ? entry.value_num : '';
     const chips = Array.isArray(cat.quick_chips) && cat.quick_chips.length > 0
         ? cat.quick_chips
@@ -767,7 +953,6 @@ function renderHabitCard(cat, dateStr, entriesMap, last7) {
 }
 
 function bindTodayEvents(dailyCats) {
-    // Interazione Oneto: muove le orecchie e cambia battuta
     const mascotBtn = document.getElementById('oneto-mascot-btn');
     mascotBtn?.addEventListener('click', () => {
         mascotBtn.classList.remove('oneto-wiggle');
@@ -779,7 +964,12 @@ function bindTodayEvents(dailyCats) {
         playSound('tap');
     });
 
-    // Navigazione date
+    const weatherBtn = document.getElementById('weather-trigger-btn');
+    weatherBtn?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        openWeatherPopover(weatherBtn);
+    });
+
     document.getElementById('prev-day-btn')?.addEventListener('click', () => {
         appState.selectedDate = shiftDate(appState.selectedDate, -1);
         appState.customOnetoQuote = null;
@@ -801,19 +991,16 @@ function bindTodayEvents(dailyCats) {
         renderCurrentView();
     });
 
-    // Pulsanti Semaforo
     document.querySelectorAll('[data-action="sem"]').forEach(btn => {
         btn.addEventListener('click', async () => {
             const catId = btn.dataset.cat;
             const color = btn.dataset.color;
             const existing = buildEntriesMap().get(`${appState.selectedDate}::${catId}`);
             const nextColor = existing?.value_color === color ? null : color;
-
             await saveCellValue(appState.selectedDate, catId, { value_color: nextColor, value_num: null }, dailyCats);
         });
     });
 
-    // Pulsanti - / + Quantitative
     document.querySelectorAll('[data-action="step"]').forEach(btn => {
         btn.addEventListener('click', async () => {
             const catId = btn.dataset.cat;
@@ -826,7 +1013,6 @@ function bindTodayEvents(dailyCats) {
         });
     });
 
-    // Chip rapidi (+15, +30...)
     document.querySelectorAll('[data-action="chip"]').forEach(btn => {
         btn.addEventListener('click', async () => {
             const catId = btn.dataset.cat;
@@ -838,7 +1024,6 @@ function bindTodayEvents(dailyCats) {
         });
     });
 
-    // Input diretto numerico
     document.querySelectorAll('[data-action="num-input"]').forEach(input => {
         input.addEventListener('change', async () => {
             const catId = input.dataset.cat;
@@ -854,14 +1039,12 @@ function bindTodayEvents(dailyCats) {
         });
     });
 
-    // Tasto svuota ×
     document.querySelectorAll('[data-action="clear-num"]').forEach(btn => {
         btn.addEventListener('click', async () => {
             await saveCellValue(appState.selectedDate, btn.dataset.cat, { value_color: null, value_num: null }, dailyCats);
         });
     });
 
-    // Nota serale con debounce auto-save
     const noteEl = document.getElementById('daily-note-input');
     const statusEl = document.getElementById('note-save-status');
     let noteTimer = null;
@@ -874,7 +1057,7 @@ function bindTodayEvents(dailyCats) {
                 appState.notes = appState.notes.filter(n => n.entry_date !== appState.selectedDate);
                 if (saved) appState.notes.unshift(saved);
                 if (statusEl) statusEl.textContent = 'Salvata';
-            } catch (err) {
+            } catch (_) {
                 if (statusEl) statusEl.textContent = 'Errore salvataggio';
                 showToast('Impossibile salvare la nota.');
             }
@@ -886,7 +1069,6 @@ async function saveCellValue(entryDate, categoryId, { value_color, value_num }, 
     const isEmpty = value_color === null && (value_num === null || value_num === undefined);
     const prevWasComplete = dailyCatsForCheck ? checkAllDailyComplete(entryDate, dailyCatsForCheck) : false;
 
-    // Aggiornamento ottimistico locale per reattività immediata
     const prevEntries = [...appState.entries];
     appState.entries = appState.entries.filter(e => !(e.entry_date === entryDate && e.category_id === categoryId));
     if (!isEmpty) {
@@ -924,7 +1106,7 @@ async function saveCellValue(entryDate, categoryId, { value_color, value_num }, 
                 is_demo: false
             });
         }
-    } catch (err) {
+    } catch (_) {
         appState.entries = prevEntries;
         renderCurrentView();
         showToast('Errore di sincronizzazione con Supabase.');
@@ -938,7 +1120,7 @@ function checkAllDailyComplete(dateStr, dailyCats) {
 }
 
 // ============================================================================
-// VISTA 2: STORICO & INSIGHTS (BENTO, GRAFICO, TABELLA STICKY + POPOVER)
+// VISTA 2: STORICO & INSIGHTS
 // ============================================================================
 function getHistoryDateSeries() {
     const today = getTodayStr();
@@ -962,7 +1144,6 @@ function renderHistoryView(container) {
     const periodEntries = appState.entries.filter(e => dateSet.has(e.entry_date));
     const activeDaysCount = new Set(periodEntries.map(e => e.entry_date)).size;
 
-    // Distribuzione cromatica complessiva
     let cGreen = 0, cYellow = 0, cRed = 0;
     for (const e of periodEntries) {
         if (e.value_color === 'green') cGreen++;
@@ -974,7 +1155,6 @@ function renderHistoryView(container) {
     const pYellow = totalColors ? Math.round((cYellow / totalColors) * 100) : 0;
     const pRed = totalColors ? Math.max(0, 100 - pGreen - pYellow) : 0;
 
-    // Ritmo per categoria
     const rhythms = appState.categories.map(cat => {
         let count = 0;
         for (const d of dateSeries) {
@@ -992,7 +1172,7 @@ function renderHistoryView(container) {
 
     container.innerHTML = `
         <div class="toolbar-row">
-            <h2 style="margin:0;font-size:1.25rem">Storico & Insights</h2>
+            <h2 style="margin:0;font-size:1.22rem">Storico & Insights</h2>
             <div class="segmented" role="tablist" aria-label="Periodo">
                 ${[7, 14, 30, 'all'].map(p => `
                     <button class="seg-btn ${appState.historyPeriod === p ? 'active' : ''}" data-period="${p}">
@@ -1002,11 +1182,10 @@ function renderHistoryView(container) {
             </div>
         </div>
 
-        <!-- Bento Grid non tossica -->
         <section class="bento-grid">
             <div class="bento-card">
                 <div class="bento-label">Presenza nel periodo</div>
-                <div class="bento-value">${activeDaysCount} <span style="font-size:0.95rem;color:var(--text-muted);font-weight:600">/ ${periodDays}g</span></div>
+                <div class="bento-value">${activeDaysCount} <span style="font-size:0.9rem;color:var(--text-muted);font-weight:600">/ ${periodDays}g</span></div>
                 <div class="bento-sub">Giorni con almeno un segnale</div>
             </div>
 
@@ -1035,17 +1214,16 @@ function renderHistoryView(container) {
                             <div class="rhythm-bar-wrap">
                                 <div class="rhythm-bar-fill" style="width:${r.pct}%;background:${escapeHtml(r.cat.color)}"></div>
                             </div>
-                            <span class="rhythm-count">${r.count} volte su ${periodDays}g</span>
+                            <span class="rhythm-count">${r.count}/${periodDays}g</span>
                         </div>
                     `).join('')}
                 </div>
             </div>
         </section>
 
-        <!-- Grafico Interattivo Categorie Quantitative -->
         <section class="chart-card">
             <div class="chart-controls">
-                <select id="chart-cat-select" class="select" style="width:auto;min-width:170px;padding:7px 10px;font-size:0.86rem" ${quantCats.length === 0 ? 'disabled' : ''}>
+                <select id="chart-cat-select" class="select" style="width:auto;min-width:170px;padding:7px 10px;font-size:0.84rem" ${quantCats.length === 0 ? 'disabled' : ''}>
                     ${quantCats.length > 0
                         ? quantCats.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === selectedQuant?.id ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('')
                         : `<option>Nessuna quantitativa</option>`}
@@ -1058,7 +1236,6 @@ function renderHistoryView(container) {
             <div id="quant-chart-mount"></div>
         </section>
 
-        <!-- Tabella Storica Unificata con colonna data sticky -->
         <div class="section-header">
             <h3 class="section-title">Tabella storica (tocca una cella per modificare)</h3>
         </div>
@@ -1108,7 +1285,6 @@ function renderHistoryView(container) {
             </div>
         </section>
 
-        <!-- Azioni Demo, CSV & Backup JSON -->
         <section class="settings-card">
             <h3>Dati & Portabilità</h3>
             <div class="actions-grid">
@@ -1125,7 +1301,6 @@ function renderHistoryView(container) {
         </section>
     `;
 
-    // Render grafico SVG
     const chartMount = document.getElementById('quant-chart-mount');
     renderQuantitativeChart(chartMount, {
         category: selectedQuant,
@@ -1158,14 +1333,12 @@ function bindHistoryEvents(hasDemo) {
         });
     });
 
-    // Popover fluttuante modifica rapida cella passata
     document.querySelectorAll('.cell-trigger').forEach(btn => {
         btn.addEventListener('click', () => {
             openCellPopover(btn, btn.dataset.editDate, btn.dataset.editCat);
         });
     });
 
-    // Demo 14 giorni
     document.getElementById('demo-toggle-btn')?.addEventListener('click', async () => {
         if (hasDemo) {
             await clearDemoData(appState.user.id);
@@ -1215,7 +1388,6 @@ function openCellPopover(anchorEl, dateStr, categoryId) {
         `;
     }
 
-    // Posizionamento sicuro dentro il viewport
     popoverBackdrop.classList.remove('hidden');
     popoverEl.classList.remove('hidden');
 
@@ -1274,7 +1446,6 @@ async function loadDemo14Days() {
     ];
 
     dates.forEach((d, idx) => {
-        // Simula spazi vuoti realistici (es. 15% giorni liberi)
         if (idx === 4 || idx === 10) return;
 
         for (const cat of appState.categories) {
@@ -1283,31 +1454,18 @@ async function loadDemo14Days() {
 
             if (cat.type === 'semaphore') {
                 const picked = colors[Math.floor(Math.random() * colors.length)];
-                demoEntries.push({
-                    entry_date: d,
-                    category_id: cat.id,
-                    value_color: picked,
-                    value_num: null
-                });
+                demoEntries.push({ entry_date: d, category_id: cat.id, value_color: picked, value_num: null });
             } else {
                 const base = cat.target || (cat.step * 2) || 30;
                 const factor = 0.55 + Math.random() * 0.85;
                 const step = cat.step || 5;
                 const val = Math.max(step, Math.round((base * factor) / step) * step);
-                demoEntries.push({
-                    entry_date: d,
-                    category_id: cat.id,
-                    value_color: null,
-                    value_num: val
-                });
+                demoEntries.push({ entry_date: d, category_id: cat.id, value_color: null, value_num: val });
             }
         }
 
         if (idx % 4 === 0) {
-            demoNotes.push({
-                entry_date: d,
-                note: sampleNotes[idx % sampleNotes.length]
-            });
+            demoNotes.push({ entry_date: d, note: sampleNotes[idx % sampleNotes.length] });
         }
     });
 
@@ -1387,7 +1545,7 @@ function renderSettingsView(container) {
     const preview = getReminderMessage(s.reminder_personality, appState.profile.display_name);
 
     container.innerHTML = `
-        <h2 style="margin:0 0 14px;font-size:1.25rem">Impostazioni & Oneto</h2>
+        <h2 style="margin:0 0 14px;font-size:1.22rem">Impostazioni & Oneto</h2>
 
         <!-- Gestione Categorie -->
         <section class="settings-card">
@@ -1432,7 +1590,7 @@ function renderSettingsView(container) {
                     ].map(p => `
                         <button class="personality-btn ${s.reminder_personality === p.id ? 'active' : ''}"
                                 data-personality="${p.id}">
-                            <span style="font-size:1.2rem">${p.icon}</span>
+                            <span style="font-size:1.15rem">${p.icon}</span>
                             <span>${p.label}</span>
                         </button>
                     `).join('')}
@@ -1440,10 +1598,10 @@ function renderSettingsView(container) {
             </div>
 
             <div class="preview-bubble">
-                <div style="flex-shrink:0">${renderOnetoSVG(preview.expression, 54)}</div>
+                <div style="flex-shrink:0">${renderOnetoSVG(preview.expression, 52)}</div>
                 <div>
                     <div style="font-weight:700;font-size:0.84rem;margin-bottom:2px">${escapeHtml(preview.title)}</div>
-                    <div style="color:var(--text-secondary);font-size:0.82rem">${escapeHtml(preview.body)}</div>
+                    <div style="color:var(--text-secondary);font-size:0.8rem">${escapeHtml(preview.body)}</div>
                 </div>
             </div>
 
@@ -1456,7 +1614,7 @@ function renderSettingsView(container) {
                 <button id="test-notif-btn" class="btn btn-primary btn-sm">🔔 Testa Notifica Ora</button>
                 <button id="download-ics-btn" class="btn btn-secondary btn-sm">📅 Scarica Calendario (.ics)</button>
             </div>
-            <p style="font-size:0.76rem;color:var(--text-muted);margin:10px 0 0">
+            <p style="font-size:0.75rem;color:var(--text-muted);margin:10px 0 0">
                 Il file <code>.ics</code> crea un promemoria giornaliero ricorrente compatibile con Calendario Apple (iOS) e Google Calendar (Android).
             </p>
         </section>
@@ -1467,22 +1625,22 @@ function renderSettingsView(container) {
 
             <div class="toggle-row">
                 <div>
-                    <div style="font-weight:650;font-size:0.92rem">Tema Scuro serale</div>
-                    <div style="font-size:0.76rem;color:var(--text-muted)">Disattiva per passare alla Light Mode</div>
+                    <div style="font-weight:650;font-size:0.9rem">Tema Scuro serale</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted)">Disattiva per passare alla Light Mode</div>
                 </div>
                 <button id="set-theme-switch" class="switch ${s.theme !== 'light' ? 'on' : ''}" role="switch" aria-checked="${s.theme !== 'light'}"></button>
             </div>
 
             <div class="toggle-row">
                 <div>
-                    <div style="font-weight:650;font-size:0.92rem">Suoni discreti</div>
-                    <div style="font-size:0.76rem;color:var(--text-muted)">Feedback acustico leggero al tocco</div>
+                    <div style="font-weight:650;font-size:0.9rem">Suoni discreti</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted)">Feedback acustico leggero al tocco</div>
                 </div>
                 <button id="set-sound-switch" class="switch ${s.sound_enabled ? 'on' : ''}" role="switch" aria-checked="${s.sound_enabled}"></button>
             </div>
 
             <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
-                <span style="font-size:0.78rem;color:var(--text-muted)">Versione app ${CONFIG.APP_VERSION} · Schema v${CONFIG.SCHEMA_VERSION}</span>
+                <span style="font-size:0.76rem;color:var(--text-muted);font-family:var(--font-mono)">v${CONFIG.APP_VERSION} · schema ${CONFIG.SCHEMA_VERSION}</span>
                 <button id="settings-logout-btn" class="btn btn-danger btn-sm">Esci</button>
             </div>
         </section>
@@ -1535,7 +1693,6 @@ function bindSettingsEvents() {
         });
     });
 
-    // Personalità promemoria
     document.querySelectorAll('[data-personality]').forEach(btn => {
         btn.addEventListener('click', async () => {
             const p = btn.dataset.personality;
@@ -1545,7 +1702,6 @@ function bindSettingsEvents() {
         });
     });
 
-    // Orario promemoria
     document.getElementById('reminder-time-input')?.addEventListener('change', async (ev) => {
         const val = ev.target.value || '21:30';
         appState.settings.reminder_time = val;
@@ -1553,7 +1709,6 @@ function bindSettingsEvents() {
         showToast(`Orario salvato: ${val}`);
     });
 
-    // Testa Notifica Ora (Banner Push in-app + Web Notifications API)
     document.getElementById('test-notif-btn')?.addEventListener('click', async () => {
         const msg = getReminderMessage(appState.settings.reminder_personality, appState.profile.display_name);
         playSound('complete');
@@ -1570,10 +1725,8 @@ function bindSettingsEvents() {
         }
     });
 
-    // Generatore file calendario .ics ricorrente
     document.getElementById('download-ics-btn')?.addEventListener('click', downloadReminderICS);
 
-    // Switch tema & suoni
     document.getElementById('set-theme-switch')?.addEventListener('click', async () => {
         const next = appState.settings.theme === 'light' ? 'dark' : 'light';
         appState.settings.theme = next;
@@ -1775,7 +1928,7 @@ function openConfirmModal({ title, message, confirmLabel = 'Conferma', danger = 
             <h3>${escapeHtml(title)}</h3>
             <button id="modal-close-btn" class="mini-icon-btn" aria-label="Chiudi">✕</button>
         </div>
-        <p style="margin:0 0 18px;color:var(--text-secondary);font-size:0.92rem">${escapeHtml(message)}</p>
+        <p style="margin:0 0 18px;color:var(--text-secondary);font-size:0.9rem">${escapeHtml(message)}</p>
         <div style="display:flex;gap:8px">
             <button id="modal-cancel-btn" class="btn btn-secondary" style="flex:1">Annulla</button>
             <button id="modal-confirm-btn" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" style="flex:1">${escapeHtml(confirmLabel)}</button>
@@ -1791,13 +1944,8 @@ function openConfirmModal({ title, message, confirmLabel = 'Conferma', danger = 
     });
 }
 
-function openModal() {
-    modalBackdrop.classList.remove('hidden');
-}
-
-function closeModal() {
-    modalBackdrop.classList.add('hidden');
-}
+function openModal() { modalBackdrop.classList.remove('hidden'); }
+function closeModal() { modalBackdrop.classList.add('hidden'); }
 
 modalBackdrop.addEventListener('click', (ev) => {
     if (ev.target === modalBackdrop) closeModal();

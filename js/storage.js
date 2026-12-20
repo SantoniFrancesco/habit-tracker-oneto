@@ -4,8 +4,8 @@
  * Disaccoppiato dal resto della UI per facilitare eventuali wrapper nativi (Capacitor).
  */
 
-import { CONFIG, DEFAULT_CATEGORIES, isSupabaseConfigured } from './config.js?v=1';
-import { DEFAULT_SETTINGS, migrateStateIfNeeded, normalizeCategory } from './migrations.js?v=1';
+import { CONFIG, DEFAULT_CATEGORIES, isSupabaseConfigured } from './config.js?v=20';
+import { DEFAULT_SETTINGS, migrateStateIfNeeded, normalizeCategory } from './migrations.js?v=20';
 
 let supabaseClient = null;
 
@@ -264,53 +264,8 @@ export async function upsertNote(userId, entryDate, note, isDemo = false) {
 }
 
 // ============================================================================
-// DATI DEMO (non distruttivi) & RIPRISTINO BACKUP
+// RIPRISTINO BACKUP
 // ============================================================================
-
-export async function insertDemoData(userId, demoEntries, demoNotes) {
-    const sb = getSupabaseClient();
-
-    if (demoEntries.length > 0) {
-        const rows = demoEntries.map(e => ({
-            user_id: userId,
-            ...e,
-            is_demo: true,
-            updated_at: new Date().toISOString()
-        }));
-        const { error } = await sb
-            .from('daily_entries')
-            .upsert(rows, { onConflict: 'user_id,entry_date,category_id', ignoreDuplicates: true });
-        if (error) throw error;
-    }
-
-    if (demoNotes.length > 0) {
-        const rows = demoNotes.map(n => ({
-            user_id: userId,
-            ...n,
-            is_demo: true,
-            updated_at: new Date().toISOString()
-        }));
-        const { error } = await sb
-            .from('daily_notes')
-            .upsert(rows, { onConflict: 'user_id,entry_date', ignoreDuplicates: true });
-        if (error) throw error;
-    }
-
-    await saveSettings(userId, { demo_active: true });
-}
-
-export async function clearDemoData(userId) {
-    const sb = getSupabaseClient();
-
-    const [eRes, nRes] = await Promise.all([
-        sb.from('daily_entries').delete().eq('user_id', userId).eq('is_demo', true),
-        sb.from('daily_notes').delete().eq('user_id', userId).eq('is_demo', true)
-    ]);
-    if (eRes.error) throw eRes.error;
-    if (nRes.error) throw nRes.error;
-
-    await saveSettings(userId, { demo_active: false });
-}
 
 export async function restoreFromBackup(userId, state) {
     const sb = getSupabaseClient();

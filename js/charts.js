@@ -4,6 +4,8 @@
  * e statistiche calcolate esclusivamente sui giorni registrati (escludendo i vuoti).
  */
 
+import { getNumericSemaphoreColor, getNumericThresholds } from './migrations.js?v=20';
+
 function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -20,15 +22,22 @@ function formatNumber(n) {
     return Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',');
 }
 
+function semColorToCss(semColor, fallback) {
+    if (semColor === 'green') return 'var(--sem-green)';
+    if (semColor === 'yellow') return 'var(--sem-yellow)';
+    if (semColor === 'red') return 'var(--sem-red)';
+    return fallback;
+}
+
 export function renderQuantitativeChart(container, { category, dateSeries, entriesMap, chartType = 'line' }) {
     if (!category) {
-        container.innerHTML = `<div class="empty-state">Aggiungi una categoria Quantitativa dalle Impostazioni per vedere il grafico.</div>`;
+        container.innerHTML = `<div class="empty-state">Aggiungi una categoria a tempo dalle Impostazioni per vedere il grafico.</div>`;
         return;
     }
 
     const points = dateSeries.map((dateStr, idx) => {
         const entry = entriesMap.get(`${dateStr}::${category.id}`);
-        const val = entry && entry.value_num !== null && entry.value_num !== undefined
+        const val = entry && entry.value_num !== null && entry.value_num !== undefined && Number(entry.value_num) > 0
             ? Number(entry.value_num)
             : null;
         return { dateStr, idx, value: Number.isFinite(val) ? val : null };
@@ -45,7 +54,7 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
     if (count === 0) {
         container.innerHTML = `
             <div class="empty-state">
-                Nessun valore registrato per <strong>${escapeHtml(category.name)}</strong> in questo periodo.
+                Nessun tempo registrato per <strong>${escapeHtml(category.name)}</strong> in questo periodo.
             </div>
         `;
         return;
@@ -53,15 +62,12 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
 
     const width = 620;
     const height = 220;
-    const pad = { top: 20, right: 16, bottom: 32, left: 42 };
+    const pad = { top: 22, right: 16, bottom: 32, left: 42 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
-    const targetVal = category.target !== null && Number.isFinite(Number(category.target))
-        ? Number(category.target)
-        : null;
-
-    const maxData = Math.max(...values, targetVal || 0, 1);
+    const { yellowMin, greenMin } = getNumericThresholds(category);
+    const maxData = Math.max(...values, greenMin, 1);
     const yMax = Math.ceil(maxData * 1.15);
     const xCount = points.length;
 
@@ -91,15 +97,22 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
                       font-size="11" fill="var(--text-muted)">${formatShortDate(p.dateStr)}</text>`;
     }).join('');
 
-    // Linea di riferimento opzionale tratteggiata
-    const refLine = targetVal !== null ? `
-        <line x1="${pad.left}" y1="${yFor(targetVal)}" x2="${width - pad.right}" y2="${yFor(targetVal)}"
-              stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="6 5" opacity="0.85"/>
-        <text x="${width - pad.right}" y="${yFor(targetVal) - 5}" text-anchor="end"
-              font-size="10.5" font-weight="600" fill="var(--accent)">Rif. ${targetVal} ${escapeHtml(category.unit)}</text>
-    ` : '';
+    // Linee di riferimento Giallo e Verde coerenti con i target del semaforo
+    const yGreen = yFor(greenMin);
+    const yYellow = yFor(yellowMin);
+    const showYellowLabel = Math.abs(yYellow - yGreen) >= 15;
+    const refLines = `
+        <line x1="${pad.left}" y1="${yYellow}" x2="${width - pad.right}" y2="${yYellow}"
+              stroke="var(--sem-yellow)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.65"/>
+        ${showYellowLabel ? `<text x="${width - pad.right}" y="${yYellow - 4}" text-anchor="end"
+              font-size="9.5" font-weight="600" fill="var(--sem-yellow)">Giallo ${yellowMin}</text>` : ''}
+        <line x1="${pad.left}" y1="${yGreen}" x2="${width - pad.right}" y2="${yGreen}"
+              stroke="var(--sem-green)" stroke-width="1.4" stroke-dasharray="6 4" opacity="0.82"/>
+        <text x="${width - pad.right}" y="${yGreen - 5}" text-anchor="end"
+              font-size="10" font-weight="600" fill="var(--sem-green)">Verde ${greenMin} ${escapeHtml(category.unit)}</text>
+    `;
 
-    const accentColor = category.color || '#60A5FA';
+    const accentColor = category.color || '#BD7052';
     let seriesMarkup = '';
 
     if (chartType === 'bar') {
@@ -109,10 +122,11 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
             const cx = xFor(i);
             const y = yFor(p.value);
             const h = Math.max(3, pad.top + plotH - y);
+            const barFill = semColorToCss(getNumericSemaphoreColor(category, p.value), accentColor);
             return `
                 <rect class="chart-hit" data-idx="${i}"
                       x="${cx - barW / 2}" y="${y}" width="${barW}" height="${h}"
-                      rx="${Math.min(6, barW / 2)}" fill="${accentColor}" opacity="0.88"/>
+                      rx="${Math.min(6, barW / 2)}" fill="${barFill}" opacity="0.9"/>
             `;
         }).join('');
     } else {
@@ -129,22 +143,25 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
             : '';
 
         const gradId = `grad_${category.id.replace(/[^a-zA-Z0-9]/g, '')}`;
-        const dots = recorded.map(p => `
-            <circle cx="${xFor(p.idx)}" cy="${yFor(p.value)}" r="4.8"
-                    fill="var(--bg-card)" stroke="${accentColor}" stroke-width="2.6"/>
-            <circle class="chart-hit" data-idx="${p.idx}" cx="${xFor(p.idx)}" cy="${yFor(p.value)}"
-                    r="16" fill="transparent" style="cursor:pointer"/>
-        `).join('');
+        const dots = recorded.map(p => {
+            const dotStroke = semColorToCss(getNumericSemaphoreColor(category, p.value), accentColor);
+            return `
+                <circle cx="${xFor(p.idx)}" cy="${yFor(p.value)}" r="5"
+                        fill="var(--bg-card)" stroke="${dotStroke}" stroke-width="2.8"/>
+                <circle class="chart-hit" data-idx="${p.idx}" cx="${xFor(p.idx)}" cy="${yFor(p.value)}"
+                        r="16" fill="transparent" style="cursor:pointer"/>
+            `;
+        }).join('');
 
         seriesMarkup = `
             <defs>
                 <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.32"/>
+                    <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.26"/>
                     <stop offset="100%" stop-color="${accentColor}" stop-opacity="0.0"/>
                 </linearGradient>
             </defs>
             ${areaPath ? `<path d="${areaPath}" fill="url(#${gradId})"/>` : ''}
-            ${recorded.length > 1 ? `<path d="${linePath}" fill="none" stroke="${accentColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+            ${recorded.length > 1 ? `<path d="${linePath}" fill="none" stroke="${accentColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
             ${dots}
         `;
     }
@@ -153,7 +170,7 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
         <div class="chart-wrap">
             <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Grafico ${escapeHtml(category.name)}">
                 ${gridLines}
-                ${refLine}
+                ${refLines}
                 ${seriesMarkup}
                 ${xLabels}
             </svg>
@@ -162,7 +179,7 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
         <div class="chart-stats-grid">
             <div class="chart-stat">
                 <div class="chart-stat-val">${formatNumber(avg)} <small>${escapeHtml(category.unit)}</small></div>
-                <div class="chart-stat-lbl">Media (su ${count}g)</div>
+                <div class="chart-stat-lbl">Media (${count}g)</div>
             </div>
             <div class="chart-stat">
                 <div class="chart-stat-val">${formatNumber(min)}</div>
@@ -191,9 +208,14 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
         const px = (xFor(idx) / width) * rect.width;
         const py = (yFor(pt.value) / height) * rect.height;
 
+        const padX = rect.width * 0.16;
+        const padY = rect.height * 0.15;
+        const clampedX = Math.max(padX, Math.min(rect.width - padX, px));
+        const clampedY = Math.max(padY, py);
+
         tooltip.innerHTML = `<strong>${formatShortDate(pt.dateStr)}</strong> · ${formatNumber(pt.value)} ${escapeHtml(category.unit)}`;
-        tooltip.style.left = `${Math.max(48, Math.min(rect.width - 48, px))}px`;
-        tooltip.style.top = `${Math.max(28, py)}px`;
+        tooltip.style.left = `${((clampedX / Math.max(1, rect.width)) * 100).toFixed(2)}%`;
+        tooltip.style.top = `${((clampedY / Math.max(1, rect.height)) * 100).toFixed(2)}%`;
         tooltip.classList.remove('hidden');
     };
 

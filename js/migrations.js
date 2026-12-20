@@ -3,13 +3,13 @@
  * Garantisce che futuri aggiornamenti dell'app non corrompano né perdano mai i dati.
  */
 
-import { CONFIG } from './config.js?v=1';
+import { CONFIG } from './config.js?v=20';
 
 export const CURRENT_SCHEMA_VERSION = CONFIG.SCHEMA_VERSION;
 
 export const DEFAULT_SETTINGS = {
     schema_version: CURRENT_SCHEMA_VERSION,
-    theme: 'dark',
+    theme: 'light',
     sound_enabled: true,
     reminder_enabled: true,
     reminder_time: '21:30',
@@ -18,17 +18,56 @@ export const DEFAULT_SETTINGS = {
 };
 
 /**
+ * Calcola le soglie Giallo e Verde per una categoria a tempo/quantitativa.
+ * Compatibile con lo schema Supabase esistente: target = soglia Verde, quick_chips = [sogliaGiallo, sogliaVerde].
+ */
+export function getNumericThresholds(cat) {
+    const rawTarget = cat?.target !== null && cat?.target !== undefined && cat?.target !== '' && Number.isFinite(Number(cat.target)) && Number(cat.target) > 0
+        ? Number(cat.target)
+        : null;
+    const chips = Array.isArray(cat?.quick_chips)
+        ? cat.quick_chips.map(Number).filter(n => Number.isFinite(n) && n > 0)
+        : [];
+
+    let greenMin = rawTarget;
+    let yellowMin = null;
+
+    if (chips.length === 2 && chips[0] < chips[1]) {
+        yellowMin = chips[0];
+        if (greenMin === null) greenMin = chips[1];
+    }
+
+    if (greenMin === null) greenMin = 30;
+    if (yellowMin === null || yellowMin >= greenMin) {
+        yellowMin = Math.max(1, Math.round(greenMin * 0.5));
+    }
+
+    return { yellowMin, greenMin };
+}
+
+/**
+ * Restituisce il colore del semaforo ('red' | 'yellow' | 'green' | null) per una categoria a tempo.
+ */
+export function getNumericSemaphoreColor(cat, valueNum) {
+    if (valueNum === null || valueNum === undefined || valueNum === '') return null;
+    const val = Number(valueNum);
+    if (!Number.isFinite(val) || val <= 0) return null;
+    const { yellowMin, greenMin } = getNumericThresholds(cat);
+    if (val >= greenMin) return 'green';
+    if (val >= yellowMin) return 'yellow';
+    return 'red';
+}
+
+/**
  * Normalizza in sicurezza una categoria assicurando tipi e campi validi.
  */
 export function normalizeCategory(cat, index = 0) {
     const type = cat.type === 'numeric' ? 'numeric' : 'semaphore';
     const frequency = cat.frequency === 'flexible' ? 'flexible' : 'daily';
-    const step = Number(cat.step) > 0 ? Number(cat.step) : 15;
-    let chips = Array.isArray(cat.quick_chips) ? cat.quick_chips : [];
-    chips = chips.map(Number).filter(n => Number.isFinite(n) && n > 0);
-    if (type === 'numeric' && chips.length === 0) {
-        chips = [step, step * 2, step * 3, step * 4];
-    }
+    const step = type === 'numeric' ? 5 : 1;
+    const { yellowMin, greenMin } = type === 'numeric'
+        ? getNumericThresholds(cat)
+        : { yellowMin: null, greenMin: null };
 
     return {
         id: String(cat.id || `cat_${Date.now()}_${index}`),
@@ -37,11 +76,9 @@ export function normalizeCategory(cat, index = 0) {
         type,
         frequency,
         unit: type === 'numeric' ? String(cat.unit || 'min').trim() : '',
-        step: type === 'numeric' ? step : 1,
-        quick_chips: type === 'numeric' ? chips : [],
-        target: type === 'numeric' && cat.target !== null && cat.target !== '' && Number.isFinite(Number(cat.target))
-            ? Number(cat.target)
-            : null,
+        step,
+        quick_chips: type === 'numeric' ? [yellowMin, greenMin] : [],
+        target: type === 'numeric' ? greenMin : null,
         color: String(cat.color || '#60A5FA'),
         sort_order: Number.isFinite(Number(cat.sort_order)) ? Number(cat.sort_order) : index + 1
     };

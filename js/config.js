@@ -81,8 +81,8 @@ export const DEFAULT_CATEGORIES = [
         type: 'numeric',
         frequency: 'daily',
         unit: 'min',
-        step: 15,
-        quick_chips: [15, 30, 45, 60],
+        step: 5,
+        quick_chips: [15, 30],
         target: 30,
         color: '#60A5FA',
         sort_order: 4
@@ -94,8 +94,8 @@ export const DEFAULT_CATEGORIES = [
         type: 'numeric',
         frequency: 'flexible',
         unit: 'min',
-        step: 15,
-        quick_chips: [20, 30, 45, 60],
+        step: 5,
+        quick_chips: [20, 45],
         target: 45,
         color: '#46B882',
         sort_order: 5

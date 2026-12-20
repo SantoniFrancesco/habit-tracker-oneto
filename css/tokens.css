@@ -1,102 +1,165 @@
 /* ============================================================================
    DESIGN TOKENS — SEMAFORO (Oneto Habit Tracker)
-   Palette originale "Crepuscolo & Lavagna Calda" — minimale, tattile, industriale
+   Habitat industriale astratto, caldo e poco contrastato:
+   Beige (#EEE6DC), Crema (#F8F3EC), Terracotta desaturato (#BD7052),
+   Marrone caldo e Grigi caldi antracite (zero neri duri, zero toni freddi).
    ============================================================================ */
 
 :root {
-    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-    /* Geometrie più nette e coerenti con lo stile industriale minimale */
-    --radius-xs: 6px;
-    --radius-sm: 10px;
-    --radius-md: 14px;
-    --radius-lg: 18px;
+    /* Geometrie architettoniche proporzionali */
+    --radius-xs: 0.375rem;
+    --radius-sm: 0.625rem;
+    --radius-md: 0.875rem;
+    --radius-lg: 1.25rem;
+    --radius-xl: 1.75rem;
     --radius-pill: 999px;
 
-    /* Safe Area iPhone */
+    /* Safe Area, marciapiede & navigazione inferiore elastica */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --nav-height: 68px;
+    --nav-height: clamp(2.85rem, 7.2dvh, 3.8rem);
+    --sidewalk-ledge-h: clamp(1.15rem, 3.2dvh, 1.85rem);
 
-    /* Transizioni asciutte e precise */
+    /* Curve di animazione fluide e naturali */
     --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-    --t-fast: 140ms;
-    --t-med: 240ms;
+    --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    --t-fast: 150ms;
+    --t-med: 260ms;
 
-    /* Luci del Semaforo (Corallo, Senape caldo, Salvia brillante) */
-    --sem-red: #D65D57;
-    --sem-red-glow: rgba(214, 93, 87, 0.44);
-    --sem-red-soft: rgba(214, 93, 87, 0.16);
+    /* Luci del Semaforo (calde, bilanciate, zero tono allarmista o punitivo sul rosso) */
+    --sem-red: #C76659;
+    --sem-red-glow: rgba(199, 102, 89, 0.36);
+    --sem-red-soft: rgba(199, 102, 89, 0.14);
 
-    --sem-yellow: #DFAA3E;
-    --sem-yellow-glow: rgba(223, 170, 62, 0.42);
-    --sem-yellow-soft: rgba(223, 170, 62, 0.16);
+    --sem-yellow: #DBA948;
+    --sem-yellow-glow: rgba(219, 169, 72, 0.36);
 
-    --sem-green: #47A97C;
-    --sem-green-glow: rgba(71, 169, 124, 0.42);
-    --sem-green-soft: rgba(71, 169, 124, 0.16);
-
-    /* Palette Okapi */
-    --okapi-mahogany: #7A342C;
-    --okapi-sand: #E6CEBC;
+    --sem-green: #4C9F78;
+    --sem-green-glow: rgba(76, 159, 120, 0.36);
 }
 
-/* DARK MODE — Lavagna grafite caldo + bordi sabbia/ottone spazzolato */
+/* LIGHT MODE — Palette calda principale (Beige, Crema, Terracotta desaturato, Grigi caldi) */
 :root,
-[data-theme="dark"] {
-    --bg-canvas: #121417;
-    --bg-elevated: #171B20;
-    --bg-card: #1A1E24;
-    --bg-card-hover: #20252D;
-    --bg-input: #13161B;
-    --bg-recessed: #0F1216;
-    --bg-subtle: rgba(218, 194, 162, 0.06);
-    --bg-glass: rgba(18, 20, 23, 0.88);
+[data-theme="light"] {
+    --bg-outer: #E5DCD0;
+    --bg-canvas: #EFE8DD;
+    --wall-top: #F2EBE0;
+    --wall-bot: #E7DDD0;
+    --wall-seam: rgba(74, 60, 48, 0.11);
+    --wall-seam-hi: rgba(255, 253, 249, 0.65);
+    --sidewalk-top-front: #EAE1D5;
+    --sidewalk-top-back: rgba(208, 194, 174, 0.72);
+    --sidewalk-wall-ao: rgba(54, 42, 34, 0.14);
+    --sidewalk-slab-sheen: rgba(255, 252, 247, 0.24);
+    --sidewalk-slab-edge: rgba(68, 55, 45, 0.065);
+    --sidewalk-slab-alt: rgba(68, 55, 45, 0.026);
+    --sidewalk-face-top: #E0D5C7;
+    --sidewalk-face-bot: #D1C4B4;
+    --sidewalk-seam: rgba(68, 55, 45, 0.22);
+    --sidewalk-seam-hi: rgba(255, 252, 247, 0.72);
+    --sidewalk-tile-active: rgba(255, 252, 247, 0.28);
+    --bg-elevated: #FAF6F0;
+    --bg-card: rgba(250, 246, 240, 0.90);
+    --bg-input: #ECE3D8;
+    --bg-recessed: #E3D9CD;
+    --bg-subtle: rgba(54, 42, 34, 0.055);
 
-    --border-subtle: rgba(218, 194, 162, 0.13);
-    --border-strong: rgba(218, 194, 162, 0.25);
+    --dot-matrix: rgba(74, 60, 48, 0.068);
 
-    --text-primary: #F1ECE4;
-    --text-secondary: #A69F95;
-    --text-muted: #706B63;
+    --border-subtle: rgba(68, 55, 45, 0.11);
+    --border-strong: rgba(68, 55, 45, 0.22);
 
-    --accent: #C87D55;
-    --accent-soft: rgba(200, 125, 85, 0.16);
-    --accent-text: #14100D;
+    --text-primary: #332821;
+    --text-secondary: #5B4E44;
+    --text-muted: #84776B;
 
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.6);
+    --accent: #BD7052;
+    --accent-soft: rgba(189, 112, 82, 0.14);
+    --accent-text: #FAF6F1;
+
+    /* Metallo antracite caldo opaco (coerente tra semaforo, palo e split-flap) */
+    --metal-hi: #524C48;
+    --metal-top: #3E3936;
+    --metal-mid: #2F2B29;
+    --metal-deep: #221F1E;
+    --metal-rim: rgba(255, 248, 240, 0.18);
+    --metal-spec: rgba(255, 248, 240, 0.20);
+    --metal-shadow: 10px 14px 26px rgba(44, 33, 25, 0.24), 3px 5px 10px rgba(44, 33, 25, 0.18);
+
+    /* Palette Split-Flap (antracite caldo opaco + palette crema/beige desaturato) */
+    --sf-housing-top: #3C3734;
+    --sf-housing-bot: #262321;
+    --sf-cell-top: #262220;
+    --sf-cell-bot: #201D1B;
+    --sf-cell-empty: #1A1716;
+    --sf-glyph: #F4EDE2;
+    --sf-glyph-muted: rgba(244, 237, 226, 0.34);
+    --sf-hinge: rgba(12, 10, 9, 0.74);
+
+    --shadow-sm: 0 2px 6px rgba(52, 40, 31, 0.06);
+    --shadow-md: 0 10px 24px rgba(52, 40, 31, 0.10);
+    --shadow-lg: 0 22px 46px rgba(52, 40, 31, 0.14);
 }
 
-/* LIGHT MODE — Carta d'archivio / Gesso caldo */
-[data-theme="light"] {
-    --bg-canvas: #F4F0E8;
-    --bg-elevated: #FBF9F4;
-    --bg-card: #FAF7F1;
-    --bg-card-hover: #F3EFE6;
-    --bg-input: #EFEAE0;
-    --bg-recessed: #E7E1D5;
-    --bg-subtle: rgba(29, 33, 39, 0.05);
-    --bg-glass: rgba(244, 240, 232, 0.90);
+/* DARK MODE — Variante serale calda (Marrone-basalto morbido, zero neri assoluti) */
+[data-theme="dark"] {
+    --bg-outer: #171412;
+    --bg-canvas: #201C19;
+    --wall-top: #25211D;
+    --wall-bot: #1B1815;
+    --wall-seam: rgba(242, 232, 220, 0.08);
+    --wall-seam-hi: rgba(255, 246, 236, 0.04);
+    --sidewalk-top-front: #292420;
+    --sidewalk-top-back: rgba(22, 19, 16, 0.78);
+    --sidewalk-wall-ao: rgba(0, 0, 0, 0.36);
+    --sidewalk-slab-sheen: rgba(255, 246, 236, 0.036);
+    --sidewalk-slab-edge: rgba(0, 0, 0, 0.16);
+    --sidewalk-slab-alt: rgba(255, 246, 236, 0.018);
+    --sidewalk-face-top: #24201C;
+    --sidewalk-face-bot: #1A1714;
+    --sidewalk-seam: rgba(242, 232, 220, 0.13);
+    --sidewalk-seam-hi: rgba(255, 246, 236, 0.08);
+    --sidewalk-tile-active: rgba(255, 246, 236, 0.055);
+    --bg-elevated: #2A2521;
+    --bg-card: rgba(40, 35, 31, 0.90);
+    --bg-input: #1D1917;
+    --bg-recessed: #181513;
+    --bg-subtle: rgba(242, 232, 220, 0.06);
 
-    --border-subtle: rgba(29, 33, 39, 0.11);
-    --border-strong: rgba(29, 33, 39, 0.22);
+    --dot-matrix: rgba(242, 232, 220, 0.058);
 
-    --text-primary: #1D2127;
-    --text-secondary: #5B5954;
-    --text-muted: #88847B;
+    --border-subtle: rgba(242, 232, 220, 0.10);
+    --border-strong: rgba(242, 232, 220, 0.22);
 
-    --accent: #B25E3B;
-    --accent-soft: rgba(178, 94, 59, 0.13);
-    --accent-text: #FAF7F1;
+    --text-primary: #F2EAE0;
+    --text-secondary: #C4B7AC;
+    --text-muted: #93867B;
 
-    --sem-red: #C84B46;
-    --sem-yellow: #CA9223;
-    --sem-green: #2F8F63;
+    --accent: #CC7E5E;
+    --accent-soft: rgba(204, 126, 94, 0.17);
+    --accent-text: #1E1916;
 
-    --shadow-sm: 0 1px 3px rgba(29, 33, 39, 0.06);
-    --shadow-md: 0 10px 26px rgba(29, 33, 39, 0.10);
-    --shadow-lg: 0 20px 44px rgba(29, 33, 39, 0.14);
+    --metal-hi: #4B4541;
+    --metal-top: #3A3532;
+    --metal-mid: #2C2826;
+    --metal-deep: #201D1B;
+    --metal-rim: rgba(244, 232, 218, 0.16);
+    --metal-spec: rgba(255, 245, 234, 0.12);
+    --metal-shadow: 10px 14px 28px rgba(8, 6, 5, 0.50), 3px 6px 12px rgba(8, 6, 5, 0.36);
+
+    --sf-housing-top: #322D2A;
+    --sf-housing-bot: #221E1C;
+    --sf-cell-top: #1E1B19;
+    --sf-cell-bot: #181514;
+    --sf-cell-empty: #141211;
+    --sf-glyph: #F0E7DA;
+    --sf-glyph-muted: rgba(240, 231, 218, 0.30);
+    --sf-hinge: rgba(6, 5, 4, 0.80);
+
+    --shadow-sm: 0 2px 6px rgba(10, 8, 7, 0.30);
+    --shadow-md: 0 12px 26px rgba(10, 8, 7, 0.42);
+    --shadow-lg: 0 24px 50px rgba(10, 8, 7, 0.56);
 }

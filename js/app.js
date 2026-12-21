@@ -37,7 +37,7 @@ import {
     renderWallTechMarksSVG
 } from './mascot.js?v=29';
 import { createSplitFlapController } from './splitflap.js?v=23';
-import { renderQuantitativeChart } from './charts.js?v=20';
+import { renderQuantitativeChart } from './charts.js?v=31';
 
 const TIME_STEP = 5;
 const TAB_ORDER = ['today', 'history', 'settings'];
@@ -144,7 +144,11 @@ const appState = {
     entriesMap: new Map(),
     notesMap: new Map(),
 
-    historyPeriod: 14,
+    historyView: '7d',
+    historyYear: new Date().getFullYear(),
+    historyMonth: new Date().getMonth(),
+    historyScrollKey: null,
+    historyScrollLeft: null,
     chartCategoryId: null,
     chartType: 'line'
 };
@@ -311,9 +315,43 @@ function formatDayNumberOnly(iso) {
     return String(Number(iso.slice(8, 10)));
 }
 
-function formatTableDate(iso) {
-    const d = parseLocalDate(iso);
-    return `${IT_WEEKDAYS_SHORT[d.getDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+function getMonthDaysList(year, month) {
+    const todayStr = getTodayStr();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const list = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${ym}-${String(day).padStart(2, '0')}`;
+        const weekday = new Date(year, month, day).getDay();
+        list.push({
+            iso,
+            day,
+            weekday,
+            isMonday: weekday === 1 && day > 1,
+            isToday: iso === todayStr,
+            isFuture: iso > todayStr
+        });
+    }
+    return list;
+}
+
+function isCurrentHistoryMonth(year, month) {
+    const now = new Date();
+    return year === now.getFullYear() && month === now.getMonth();
+}
+
+function stepHistoryMonth(delta) {
+    const now = new Date();
+    const maxTotal = now.getFullYear() * 12 + now.getMonth();
+    const nextTotal = Math.min(maxTotal, appState.historyYear * 12 + appState.historyMonth + delta);
+    const nextYear = Math.floor(nextTotal / 12);
+    const nextMonth = nextTotal % 12;
+    if (nextYear === appState.historyYear && nextMonth === appState.historyMonth) return false;
+    appState.historyYear = nextYear;
+    appState.historyMonth = nextMonth;
+    appState.historyScrollKey = null;
+    appState.historyScrollLeft = null;
+    return true;
 }
 
 function escapeHtml(str) {
@@ -737,6 +775,7 @@ function teardownShellRuntime() {
     setSidewalkGliding(false);
     teardownOnetoWorld();
     teardownHabitatRuntime();
+    teardownHistoryRuntime();
     for (const fn of shellRuntime.cleanupListeners) {
         try { fn(); } catch (_) {}
     }
@@ -822,6 +861,8 @@ function ensurePaneRendered(tabName) {
         if (shellRuntime.dirty.history && shellRuntime.panes.history) {
             shellRuntime.dirty.history = false;
             renderHistoryView(shellRuntime.panes.history);
+        } else if (shellRuntime.panes.history) {
+            syncHistorySelectedDayUI(shellRuntime.panes.history);
         }
     } else if (tabName === 'settings') {
         if (shellRuntime.dirty.settings && shellRuntime.panes.settings) {
@@ -1351,6 +1392,7 @@ async function persistDailyNote(dateStr, rawText, { playAudio = false } = {}) {
         appState.notesMap.delete(dateStr);
     }
     appState.notes = nextNotes;
+    shellRuntime.dirty.history = true;
 
     try {
         const saved = await upsertNote(appState.user.id, dateStr, trimmed, false);
@@ -3609,6 +3651,7 @@ function openDailyNoteModal() {
                 appState.notesMap.delete(dateStr);
             }
             if (statusEl) statusEl.textContent = 'Salvata';
+            shellRuntime.dirty.history = true;
             if (appState.activeTab === 'today') updateHabitatStage({});
         } catch (_) {
             if (statusEl) statusEl.textContent = 'Errore salvataggio';
@@ -3692,29 +3735,170 @@ async function saveCellValue(entryDate, categoryId, { value_color, value_num }) 
 }
 
 // ============================================================================
-// VISTA 2: STORICO (2 SOLE SEZIONI: RECAP SEMAFORI + GRAFICO CATEGORIE A TEMPO)
+// VISTA 2: STORICO (GRIGLIA UNIFICATA DI PALLINI SENZA LINEE · 7G & MESE)
+// Abitudini = Righe | Giorni cliccabili = Colonne -> apertura diretta in Habitat
 // ============================================================================
-function getHistoryDateSeries() {
-    const today = getTodayStr();
-    if (appState.historyPeriod === 'all') {
-        const allDates = appState.entries.map(e => e.entry_date);
-        if (allDates.length === 0) return getDateSeriesEndingAt(today, 14);
-        const minDate = allDates.reduce((a, b) => (a < b ? a : b), today);
-        const diffDays = Math.min(180, Math.max(7, Math.round((parseLocalDate(today) - parseLocalDate(minDate)) / 86400000) + 1));
-        return getDateSeriesEndingAt(today, diffDays);
+const historyRuntime = {
+    scrollRafId: null,
+    resizeObserver: null
+};
+
+function teardownHistoryRuntime() {
+    if (historyRuntime.scrollRafId) {
+        cancelAnimationFrame(historyRuntime.scrollRafId);
+        historyRuntime.scrollRafId = null;
     }
-    return getDateSeriesEndingAt(today, Number(appState.historyPeriod));
+    if (historyRuntime.resizeObserver) {
+        try { historyRuntime.resizeObserver.disconnect(); } catch (_) {}
+        historyRuntime.resizeObserver = null;
+    }
+}
+
+function getCellSemaphoreColor(cat, entry) {
+    if (!entry) return null;
+    if (cat.type === 'semaphore') return entry.value_color || null;
+    if (isEntryFilled(cat, entry)) return getNumericSemaphoreColor(cat, entry.value_num) || null;
+    return null;
+}
+
+function syncHistorySelectedDayUI(container) {
+    if (!container) return;
+    const sel = appState.selectedDate;
+    container.querySelectorAll('[data-open-day]').forEach(btn => {
+        btn.classList.toggle('is-selected', btn.dataset.openDay === sel);
+    });
+}
+
+function openDayInHabitat(iso) {
+    if (!iso || iso > getTodayStr()) return;
+    flushHabitatNoteSave({ playAudio: false });
+    habitatRuntime.splitflap?.blur();
+    appState.selectedDate = iso;
+    playSound('tick');
+    glideToTab('today');
+}
+
+function buildHistoryDayItems(isMonth, last7Days, monthDays) {
+    const todayStr = getTodayStr();
+    const selDate = appState.selectedDate;
+    const notesMap = appState.notesMap;
+
+    if (isMonth) {
+        return monthDays.map(d => ({
+            iso: d.iso,
+            day: d.day,
+            month: appState.historyMonth,
+            wk: IT_WEEKDAYS_NARROW[d.weekday],
+            isMonday: d.isMonday,
+            isToday: d.isToday,
+            isFuture: d.isFuture,
+            isSelected: d.iso === selDate,
+            hasNote: Boolean(notesMap.get(d.iso)?.note?.trim())
+        }));
+    }
+
+    return last7Days.map(iso => {
+        const dt = parseLocalDate(iso);
+        return {
+            iso,
+            day: dt.getDate(),
+            month: dt.getMonth(),
+            wk: IT_WEEKDAYS_NARROW[dt.getDay()],
+            isMonday: false,
+            isToday: iso === todayStr,
+            isFuture: iso > todayStr,
+            isSelected: iso === selDate,
+            hasNote: Boolean(notesMap.get(iso)?.note?.trim())
+        };
+    });
+}
+
+function renderHistoryMatrixMarkup({ isMonth, dayItems, entriesMap }) {
+    const cats = appState.categories;
+
+    if (cats.length === 0) {
+        return `<div class="empty-state">Aggiungi un'abitudine dalle Impostazioni per iniziare lo storico.</div>`;
+    }
+
+    return `
+        <div class="hist-matrix ${isMonth ? 'is-month' : 'is-7d'}" role="region" aria-label="${isMonth ? 'Storico mensile' : 'Ultimi 7 giorni'}">
+            <div class="hist-names-col">
+                <div class="hist-corner-spacer" aria-hidden="true"></div>
+                ${cats.map(c => `
+                    <div class="hist-habit-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</div>
+                `).join('')}
+            </div>
+
+            <div class="hist-days-scroll" id="hist-days-scroll">
+                <div class="hist-days-inner">
+                    <div class="hist-days-head">
+                        ${dayItems.map(d => {
+                            const cls = [
+                                'hist-day-btn',
+                                d.isToday ? 'is-today' : '',
+                                d.isFuture ? 'is-future' : '',
+                                d.isSelected ? 'is-selected' : '',
+                                d.hasNote ? 'has-note' : '',
+                                isMonth && d.isMonday ? 'is-wk-start' : ''
+                            ].filter(Boolean).join(' ');
+                            return `
+                                <button type="button"
+                                        class="${cls}"
+                                        data-open-day="${d.iso}"
+                                        ${d.isFuture ? 'disabled' : ''}
+                                        title="Apri ${d.day} ${IT_MONTHS_SHORT[d.month]} nell'Habitat"
+                                        aria-label="Apri ${d.day} ${IT_MONTHS_SHORT[d.month]} nell'Habitat">
+                                    <span class="hist-day-wk">${d.wk}</span>
+                                    <span class="hist-day-num">${d.day}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    ${cats.map(c => `
+                        <div class="hist-dot-row" aria-label="${escapeHtml(c.name)}">
+                            ${dayItems.map(d => {
+                                const e = d.isFuture ? null : entriesMap.get(`${d.iso}::${c.id}`);
+                                const col = d.isFuture ? null : getCellSemaphoreColor(c, e);
+                                const stateCls = d.isFuture ? 'is-future' : (col || 'empty');
+                                return `
+                                    <span class="hist-dot-slot ${isMonth && d.isMonday ? 'is-wk-start' : ''}">
+                                        <span class="hist-dot ${stateCls}" aria-hidden="true"></span>
+                                    </span>
+                                `;
+                            }).join('')}
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        </div>
+        ${isMonth ? `
+            <div class="hist-scroll-rail is-hidden" id="hist-scroll-rail" aria-hidden="true">
+                <span class="hist-scroll-thumb" id="hist-scroll-thumb"></span>
+            </div>
+        ` : ''}
+    `;
 }
 
 function renderHistoryView(container) {
-    const dateSeries = getHistoryDateSeries();
+    teardownHistoryRuntime();
+
     const entriesMap = appState.entriesMap;
+    const isMonth = appState.historyView === 'month';
+    const todayStr = getTodayStr();
+    const last7Days = getDateSeriesEndingAt(todayStr, 7);
+    const monthDays = isMonth ? getMonthDaysList(appState.historyYear, appState.historyMonth) : [];
+    const isCurrMonth = isMonth && isCurrentHistoryMonth(appState.historyYear, appState.historyMonth);
+    const dayItems = buildHistoryDayItems(isMonth, last7Days, monthDays);
+
+    // Serie date per il grafico a tempo coerente con la vista attiva (7g oppure mese selezionato)
+    const chartSeries = isMonth
+        ? monthDays.filter(d => !d.isFuture).map(d => d.iso)
+        : last7Days;
 
     const quantCats = appState.categories.filter(c => c.type === 'numeric');
     const selectedQuant = quantCats.find(c => c.id === appState.chartCategoryId) || quantCats[0] || null;
     if (selectedQuant) appState.chartCategoryId = selectedQuant.id;
-
-    const reversedDates = [...dateSeries].reverse();
 
     container.innerHTML = `
         <div class="subview-header">
@@ -3722,65 +3906,34 @@ function renderHistoryView(container) {
                 <span class="subview-kicker">Archivio</span>
                 <h2 class="subview-title">Storico</h2>
             </div>
-            <div class="segmented" role="tablist" aria-label="Periodo">
-                ${[7, 14, 30, 'all'].map(p => `
-                    <button class="seg-btn ${appState.historyPeriod === p ? 'active' : ''}" data-period="${p}">
-                        ${p === 'all' ? 'Tutto' : `${p}g`}
-                    </button>
-                `).join('')}
+            <div class="segmented" role="tablist" aria-label="Vista storico">
+                <button class="seg-btn ${!isMonth ? 'active' : ''}" data-hist-view="7d" role="tab" aria-selected="${!isMonth}">7g</button>
+                <button class="seg-btn ${isMonth ? 'active' : ''}" data-hist-view="month" role="tab" aria-selected="${isMonth}">Mese</button>
             </div>
         </div>
 
-        <!-- SEZIONE 1: RECAP COLORI SEMAFORO (GIORNI = RIGHE, CATEGORIE = COLONNE) -->
-        <section class="table-card" aria-label="Recap semafori per giorno">
-            <div class="table-scroll">
-                <table class="history-table">
-                    <thead>
-                        <tr>
-                            <th class="sticky-col">Giorno</th>
-                            ${appState.categories.map(c => `<th title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</th>`).join('')}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${reversedDates.map(d => `
-                            <tr>
-                                <td class="sticky-col">${escapeHtml(formatTableDate(d))}</td>
-                                ${appState.categories.map(c => {
-                                    const e = entriesMap.get(`${d}::${c.id}`);
-                                    let content = `<span class="table-dot empty"></span>`;
-                                    if (c.type === 'semaphore' && e?.value_color) {
-                                        content = `<span class="table-dot ${e.value_color}"></span>`;
-                                    } else if (c.type === 'numeric' && isEntryFilled(c, e)) {
-                                        const col = getNumericSemaphoreColor(c, e.value_num);
-                                        const unitLabel = c.unit ? ` ${escapeHtml(c.unit)}` : '';
-                                        content = `
-                                            <span class="table-time-cell" title="${e.value_num}${unitLabel}">
-                                                <span class="table-dot ${col}"></span>
-                                                <span class="table-time-val">${e.value_num}${c.unit === 'min' ? 'm' : unitLabel}</span>
-                                            </span>
-                                        `;
-                                    }
-                                    return `
-                                        <td>
-                                            <button class="cell-trigger" data-edit-date="${d}" data-edit-cat="${escapeHtml(c.id)}"
-                                                    aria-label="Modifica ${escapeHtml(c.name)} del ${d}">
-                                                ${content}
-                                            </button>
-                                        </td>
-                                    `;
-                                }).join('')}
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
-            </div>
+        <!-- SEZIONE 1: GRIGLIA DI PALLINI SENZA LINEE DIRETTAMENTE SULLA PARETE -->
+        <section class="hist-section" aria-label="Recap abitudini">
+            ${isMonth ? `
+                <div class="hist-month-nav" id="hist-month-nav">
+                    <button type="button" class="hist-month-arrow" id="hist-prev-month" aria-label="Mese precedente">‹</button>
+                    <div class="hist-month-center">
+                        <span class="hist-month-title">${IT_MONTHS_UPPER[appState.historyMonth]} ${appState.historyYear}</span>
+                        ${!isCurrMonth ? `<button type="button" class="hist-month-today" id="hist-today-month">Oggi</button>` : ''}
+                    </div>
+                    <button type="button" class="hist-month-arrow" id="hist-next-month" aria-label="Mese successivo" ${isCurrMonth ? 'disabled' : ''}>›</button>
+                </div>
+            ` : ''}
+
+            ${renderHistoryMatrixMarkup({ isMonth, dayItems, entriesMap })}
         </section>
 
         ${quantCats.length > 0 ? `
-            <!-- SEZIONE 2: ANDAMENTO CATEGORIE A TEMPO -->
-            <section class="chart-card" aria-label="Andamento categorie a tempo">
+            <!-- SEZIONE 2: ANDAMENTO CATEGORIE A TEMPO (INTEGRATO SULLA PARETE) -->
+            <section class="chart-section" aria-label="Andamento categorie a tempo">
+                <span class="hist-section-kicker">Andamento tempo</span>
                 <div class="chart-controls">
-                    <select id="chart-cat-select" class="select" style="flex:1 1 8.5rem;width:auto;max-width:100%;padding:0.4rem 0.65rem;font-size:0.82rem">
+                    <select id="chart-cat-select" class="select chart-select">
                         ${quantCats.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === selectedQuant?.id ? 'selected' : ''}>${escapeHtml(c.name)}${c.unit ? ` (${escapeHtml(c.unit)})` : ''}</option>`).join('')}
                     </select>
                     <div class="segmented">
@@ -3797,131 +3950,161 @@ function renderHistoryView(container) {
         const chartMount = document.getElementById('quant-chart-mount');
         renderQuantitativeChart(chartMount, {
             category: selectedQuant,
-            dateSeries,
+            dateSeries: chartSeries.length > 0 ? chartSeries : last7Days,
             entriesMap,
             chartType: appState.chartType
         });
     }
 
-    bindHistoryEvents();
+    bindHistoryEvents(isMonth);
 }
 
-function bindHistoryEvents() {
-    document.querySelectorAll('[data-period]').forEach(btn => {
+function bindHistoryEvents(isMonth) {
+    document.querySelectorAll('#pane-history [data-hist-view]').forEach(btn => {
         btn.addEventListener('click', () => {
-            const p = btn.dataset.period;
-            appState.historyPeriod = p === 'all' ? 'all' : Number(p);
+            const view = btn.dataset.histView;
+            if (view === appState.historyView) return;
+            appState.historyView = view;
+            playSound('tick');
             renderCurrentView();
         });
     });
+
+    document.getElementById('hist-prev-month')?.addEventListener('click', () => {
+        if (stepHistoryMonth(-1)) {
+            playSound('tick');
+            renderCurrentView();
+        }
+    });
+
+    document.getElementById('hist-next-month')?.addEventListener('click', () => {
+        if (stepHistoryMonth(1)) {
+            playSound('tick');
+            renderCurrentView();
+        }
+    });
+
+    document.getElementById('hist-today-month')?.addEventListener('click', () => {
+        const now = new Date();
+        appState.historyYear = now.getFullYear();
+        appState.historyMonth = now.getMonth();
+        appState.historyScrollKey = null;
+        appState.historyScrollLeft = null;
+        playSound('tick');
+        renderCurrentView();
+    });
+
+    // Swipe orizzontale rapido sulla barra mese per scorrere tra i mesi
+    const monthNav = document.getElementById('hist-month-nav');
+    if (monthNav) {
+        let sx = 0;
+        let sy = 0;
+        monthNav.addEventListener('touchstart', (ev) => {
+            if (ev.touches.length !== 1) return;
+            sx = ev.touches[0].clientX;
+            sy = ev.touches[0].clientY;
+        }, { passive: true });
+        monthNav.addEventListener('touchend', (ev) => {
+            if (ev.changedTouches.length !== 1) return;
+            const dx = ev.changedTouches[0].clientX - sx;
+            const dy = ev.changedTouches[0].clientY - sy;
+            if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+                const delta = dx > 0 ? -1 : 1;
+                if (stepHistoryMonth(delta)) {
+                    playSound('tick');
+                    renderCurrentView();
+                }
+            }
+        }, { passive: true });
+    }
+
+    // Click sul giorno (7g o Mese) -> passa direttamente all'Habitat su quel giorno
+    document.querySelectorAll('#pane-history [data-open-day]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            openDayInHabitat(btn.dataset.openDay);
+        });
+    });
+
+    // Posizionamento intelligente + barra posizione sottilissima per lo scorrimento mensile
+    if (isMonth) {
+        const scrollEl = document.getElementById('hist-days-scroll');
+        const railEl = document.getElementById('hist-scroll-rail');
+        const thumbEl = document.getElementById('hist-scroll-thumb');
+
+        if (scrollEl) {
+            const ymKey = `${appState.historyYear}-${appState.historyMonth}`;
+
+            const updateScrollRail = () => {
+                if (!railEl || !thumbEl) return;
+                const sw = scrollEl.scrollWidth;
+                const cw = scrollEl.clientWidth;
+                const maxScroll = sw - cw;
+                if (maxScroll <= 2 || sw <= 0) {
+                    railEl.classList.add('is-hidden');
+                    return;
+                }
+                railEl.classList.remove('is-hidden');
+                const railW = railEl.clientWidth || cw;
+                const thumbW = Math.max(24, (cw / sw) * railW);
+                const ratio = Math.max(0, Math.min(1, scrollEl.scrollLeft / maxScroll));
+                const travel = Math.max(0, railW - thumbW);
+                thumbEl.style.width = `${thumbW.toFixed(1)}px`;
+                thumbEl.style.transform = `translate3d(${(ratio * travel).toFixed(1)}px, 0, 0)`;
+            };
+
+            const positionInitialScroll = () => {
+                const maxScroll = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth);
+                if (maxScroll <= 2) {
+                    updateScrollRail();
+                    return;
+                }
+                if (appState.historyScrollKey === ymKey && appState.historyScrollLeft !== null) {
+                    scrollEl.scrollLeft = Math.max(0, Math.min(maxScroll, appState.historyScrollLeft));
+                } else if (isCurrentHistoryMonth(appState.historyYear, appState.historyMonth)) {
+                    const todayBtn = scrollEl.querySelector('.hist-day-btn.is-today');
+                    if (todayBtn) {
+                        const targetLeft = todayBtn.offsetLeft + todayBtn.offsetWidth - scrollEl.clientWidth * 0.82;
+                        scrollEl.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+                    }
+                } else {
+                    scrollEl.scrollLeft = 0;
+                }
+                appState.historyScrollKey = ymKey;
+                appState.historyScrollLeft = scrollEl.scrollLeft;
+                updateScrollRail();
+            };
+
+            scrollEl.addEventListener('scroll', () => {
+                appState.historyScrollKey = ymKey;
+                appState.historyScrollLeft = scrollEl.scrollLeft;
+                if (historyRuntime.scrollRafId) return;
+                historyRuntime.scrollRafId = requestAnimationFrame(() => {
+                    historyRuntime.scrollRafId = null;
+                    updateScrollRail();
+                });
+            }, { passive: true });
+
+            if (typeof ResizeObserver === 'function') {
+                historyRuntime.resizeObserver = new ResizeObserver(updateScrollRail);
+                historyRuntime.resizeObserver.observe(scrollEl);
+            }
+
+            requestAnimationFrame(positionInitialScroll);
+        }
+    }
 
     document.getElementById('chart-cat-select')?.addEventListener('change', (ev) => {
         appState.chartCategoryId = ev.target.value;
         renderCurrentView();
     });
 
-    document.querySelectorAll('[data-chart-type]').forEach(btn => {
+    document.querySelectorAll('#pane-history [data-chart-type]').forEach(btn => {
         btn.addEventListener('click', () => {
             appState.chartType = btn.dataset.chartType;
             renderCurrentView();
         });
     });
-
-    document.querySelectorAll('.cell-trigger').forEach(btn => {
-        btn.addEventListener('click', () => {
-            openCellPopover(btn, btn.dataset.editDate, btn.dataset.editCat);
-        });
-    });
-}
-
-function openCellPopover(anchorEl, dateStr, categoryId) {
-    const cat = appState.categories.find(c => c.id === categoryId);
-    if (!cat) return;
-    const entry = getEntry(dateStr, categoryId);
-
-    if (cat.type === 'semaphore') {
-        const active = entry?.value_color || null;
-        popoverEl.innerHTML = `
-            <div class="popover-title">${escapeHtml(cat.name)}</div>
-            <div class="popover-date">${escapeHtml(formatReadableDate(dateStr))} (${dateStr})</div>
-            <div class="popover-sem-row">
-                <button class="sem-btn ${active === 'red' ? 'active' : ''}" data-pop-color="red" data-color="red" aria-label="Rosso"></button>
-                <button class="sem-btn ${active === 'yellow' ? 'active' : ''}" data-pop-color="yellow" data-color="yellow" aria-label="Giallo"></button>
-                <button class="sem-btn ${active === 'green' ? 'active' : ''}" data-pop-color="green" data-color="green" aria-label="Verde"></button>
-                <button class="clear-btn" id="pop-clear-btn" aria-label="Svuota">×</button>
-            </div>
-        `;
-    } else {
-        const val = entry && entry.value_num !== null && entry.value_num !== undefined ? entry.value_num : '';
-        popoverEl.innerHTML = `
-            <div class="popover-title">${escapeHtml(cat.name)}</div>
-            <div class="popover-date">${escapeHtml(formatReadableDate(dateStr))} (${dateStr})</div>
-            <div class="quant-controls">
-                <button type="button" class="pop-step-btn" id="pop-step-minus" aria-label="Togli 5">−5</button>
-                <div class="quant-input-wrap">
-                    <input id="pop-num-input" class="quant-input" type="number" inputmode="decimal" min="0" step="any" value="${val}" placeholder="0">
-                    <span class="quant-unit">${escapeHtml(cat.unit || 'min')}</span>
-                </div>
-                <button type="button" class="pop-step-btn" id="pop-step-plus" aria-label="Aggiungi 5">+5</button>
-                <button class="clear-btn" id="pop-clear-btn" aria-label="Svuota">×</button>
-            </div>
-            <button id="pop-save-num" class="btn btn-primary btn-sm btn-block" style="margin-top:10px">Salva</button>
-        `;
-    }
-
-    popoverBackdrop.classList.remove('hidden');
-    popoverEl.classList.remove('hidden');
-
-    const rect = anchorEl.getBoundingClientRect();
-    const popRect = popoverEl.getBoundingClientRect();
-    const edgeX = Math.max(8, window.innerWidth * 0.03);
-    const edgeY = Math.max(10, window.innerHeight * 0.02);
-    const gap = Math.max(6, window.innerHeight * 0.01);
-    const left = Math.max(edgeX, Math.min(window.innerWidth - popRect.width - edgeX, rect.left + rect.width / 2 - popRect.width / 2));
-    let top = rect.bottom + gap;
-    if (top + popRect.height > window.innerHeight - edgeY) {
-        top = Math.max(edgeY, rect.top - popRect.height - gap);
-    }
-    popoverEl.style.left = `${(left / Math.max(1, window.innerWidth) * 100).toFixed(2)}%`;
-    popoverEl.style.top = `${(top / Math.max(1, window.innerHeight) * 100).toFixed(2)}%`;
-
-    popoverEl.querySelectorAll('[data-pop-color]').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            const c = btn.dataset.popColor;
-            const next = entry?.value_color === c ? null : c;
-            closePopover();
-            await saveCellValue(dateStr, categoryId, { value_color: next, value_num: null });
-        });
-    });
-
-    const popInput = document.getElementById('pop-num-input');
-    document.getElementById('pop-step-minus')?.addEventListener('click', () => {
-        if (!popInput) return;
-        const curr = Number(popInput.value.replace(',', '.')) || 0;
-        const next = Math.max(0, Number((curr - TIME_STEP).toFixed(2)));
-        popInput.value = next > 0 ? String(next) : '';
-    });
-    document.getElementById('pop-step-plus')?.addEventListener('click', () => {
-        if (!popInput) return;
-        const curr = Number(popInput.value.replace(',', '.')) || 0;
-        const next = Number((curr + TIME_STEP).toFixed(2));
-        popInput.value = String(next);
-    });
-
-    document.getElementById('pop-clear-btn')?.addEventListener('click', async () => {
-        closePopover();
-        await saveCellValue(dateStr, categoryId, { value_color: null, value_num: null });
-    });
-
-    document.getElementById('pop-save-num')?.addEventListener('click', async () => {
-        const raw = document.getElementById('pop-num-input').value.trim().replace(',', '.');
-        closePopover();
-        const parsed = raw === '' ? NaN : Number(raw);
-        const val = Number.isFinite(parsed) && parsed > 0 ? Number(parsed.toFixed(2)) : null;
-        await saveCellValue(dateStr, categoryId, { value_color: null, value_num: val });
-    });
-
-    popInput?.focus();
 }
 
 function closePopover() {

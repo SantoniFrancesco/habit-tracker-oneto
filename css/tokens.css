@@ -72,6 +72,8 @@
 
     --border-subtle: rgba(68, 55, 45, 0.11);
     --border-strong: rgba(68, 55, 45, 0.22);
+    --hist-dot-empty: rgba(68, 55, 45, 0.16);
+    --hist-dot-future: rgba(68, 55, 45, 0.065);
 
     --text-primary: #332821;
     --text-secondary: #5B4E44;
@@ -134,6 +136,8 @@
 
     --border-subtle: rgba(242, 232, 220, 0.10);
     --border-strong: rgba(242, 232, 220, 0.22);
+    --hist-dot-empty: rgba(242, 232, 220, 0.15);
+    --hist-dot-future: rgba(242, 232, 220, 0.055);
 
     --text-primary: #F2EAE0;
     --text-secondary: #C4B7AC;

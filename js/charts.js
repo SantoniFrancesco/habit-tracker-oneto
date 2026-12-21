@@ -147,7 +147,7 @@ export function renderQuantitativeChart(container, { category, dateSeries, entri
             const dotStroke = semColorToCss(getNumericSemaphoreColor(category, p.value), accentColor);
             return `
                 <circle cx="${xFor(p.idx)}" cy="${yFor(p.value)}" r="5"
-                        fill="var(--bg-card)" stroke="${dotStroke}" stroke-width="2.8"/>
+                        fill="var(--bg-canvas)" stroke="${dotStroke}" stroke-width="2.8"/>
                 <circle class="chart-hit" data-idx="${p.idx}" cx="${xFor(p.idx)}" cy="${yFor(p.value)}"
                         r="16" fill="transparent" style="cursor:pointer"/>
             `;

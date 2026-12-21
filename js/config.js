@@ -1,12 +1,12 @@
 /**
- * CONFIGURAZIONE CENTRALE — SEMAFORO (Oneto Habit Tracker)
- * Inserisci qui i dati del tuo progetto Supabase prima del deploy su GitHub Pages.
+ * CONFIGURAZIONE CENTRALE — ONETO
+ * Inserisci qui i dati del tuo progetto Supabase prima del deploy.
  */
 
 export const CONFIG = {
-    APP_NAME: 'Semaforo — Oneto Habit Tracker',
+    APP_NAME: 'Oneto',
     APP_VERSION: '1.0.0',
-    SCHEMA_VERSION: 1,
+    SCHEMA_VERSION: 2,
 
     // =========================================================================
     // SOSTITUISCI QUESTI DUE VALORI CON LE TUE CHIAVI PUBBLICHE SUPABASE

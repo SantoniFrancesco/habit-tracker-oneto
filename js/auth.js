@@ -3,7 +3,7 @@
  * Gestisce la lista profili, il primo accesso con creazione password e la sessione persistente.
  */
 
-import { CONFIG } from './config.js?v=20';
+import { CONFIG } from './config.js';
 import {
     activateProfileRPC,
     fetchOwnProfile,
@@ -13,7 +13,7 @@ import {
     signInAuth,
     signOutAuth,
     signUpAuth
-} from './storage.js?v=20';
+} from './storage.js';
 
 function buildInternalEmail(slug) {
     return `${String(slug).trim().toLowerCase()}@${CONFIG.INTERNAL_EMAIL_DOMAIN}`;

@@ -1,5 +1,5 @@
 /* ============================================================================
-   DESIGN TOKENS — SEMAFORO (Oneto Habit Tracker)
+   DESIGN TOKENS — ONETO
    Habitat industriale astratto, caldo e poco contrastato:
    Beige (#EEE6DC), Crema (#F8F3EC), Terracotta desaturato (#BD7052),
    Marrone caldo e Grigi caldi antracite (zero neri duri, zero toni freddi).
@@ -99,7 +99,7 @@
     --sf-cell-bot: #201D1B;
     --sf-cell-empty: #1A1716;
     --sf-glyph: #F4EDE2;
-    --sf-glyph-muted: rgba(244, 237, 226, 0.34);
+    --sf-glyph-muted: rgba(244, 237, 226, 0.56);
     --sf-hinge: rgba(12, 10, 9, 0.74);
 
     --shadow-sm: 0 2px 6px rgba(52, 40, 31, 0.06);
@@ -161,7 +161,7 @@
     --sf-cell-bot: #181514;
     --sf-cell-empty: #141211;
     --sf-glyph: #F0E7DA;
-    --sf-glyph-muted: rgba(240, 231, 218, 0.30);
+    --sf-glyph-muted: rgba(240, 231, 218, 0.52);
     --sf-hinge: rgba(6, 5, 4, 0.80);
 
     --shadow-sm: 0 2px 6px rgba(10, 8, 7, 0.30);

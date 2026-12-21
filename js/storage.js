@@ -4,10 +4,62 @@
  * Disaccoppiato dal resto della UI per facilitare eventuali wrapper nativi (Capacitor).
  */
 
-import { CONFIG, DEFAULT_CATEGORIES, isSupabaseConfigured } from './config.js?v=20';
-import { DEFAULT_SETTINGS, migrateStateIfNeeded, normalizeCategory } from './migrations.js?v=20';
+import { CONFIG, DEFAULT_CATEGORIES, isSupabaseConfigured } from './config.js';
+import {
+    ARCHIVED_ICON_PREFIX,
+    DEFAULT_SETTINGS,
+    migrateStateIfNeeded,
+    normalizeCategory
+} from './migrations.js';
 
 let supabaseClient = null;
+// Rilevato automaticamente: se la tabella Supabase v1 non ha ancora la colonna `archived`,
+// salva in modo non distruttivo tramite tag compatibile sul campo `icon` (invisibile in UI).
+let categoriesHasArchivedCol = null;
+
+function isMissingArchivedColumnError(error) {
+    if (!error) return false;
+    const msg = String(error.message || '').toLowerCase();
+    return error.code === 'PGRST204' || (msg.includes('archived') && (msg.includes('column') || msg.includes('schema')));
+}
+
+function toDbCategoryRow(userId, cat, index, includeArchivedCol) {
+    const clean = normalizeCategory(cat, index);
+    if (includeArchivedCol) {
+        return { user_id: userId, ...clean };
+    }
+    const { archived, ...legacyRow } = clean;
+    return {
+        user_id: userId,
+        ...legacyRow,
+        icon: archived ? `${ARCHIVED_ICON_PREFIX}${clean.icon}` : clean.icon
+    };
+}
+
+async function upsertCategoryRowsSafe(sb, userId, cats, { single = false, ignoreDuplicates = false } = {}) {
+    const tryWithArchived = categoriesHasArchivedCol !== false;
+    const buildRows = (useArchived) => cats.map((c, idx) => toDbCategoryRow(userId, c, c.sort_order ?? idx, useArchived));
+
+    const run = async (useArchived) => {
+        const payload = single ? buildRows(useArchived)[0] : buildRows(useArchived);
+        let q = sb.from('categories').upsert(payload, {
+            onConflict: 'user_id,id',
+            ...(ignoreDuplicates ? { ignoreDuplicates: true } : {})
+        });
+        if (single) q = q.select().single();
+        return q;
+    };
+
+    let res = await run(tryWithArchived);
+    if (res.error && tryWithArchived && isMissingArchivedColumnError(res.error)) {
+        categoriesHasArchivedCol = false;
+        res = await run(false);
+    } else if (!res.error && tryWithArchived) {
+        categoriesHasArchivedCol = true;
+    }
+    if (res.error) throw res.error;
+    return res.data;
+}
 
 export function getSupabaseClient() {
     if (!isSupabaseConfigured()) {
@@ -106,14 +158,7 @@ export async function seedInitialUserData(userId) {
     if (countErr) throw countErr;
 
     if (!count || count === 0) {
-        const rows = DEFAULT_CATEGORIES.map((c, idx) => ({
-            user_id: userId,
-            ...normalizeCategory(c, idx)
-        }));
-        const { error: catErr } = await sb
-            .from('categories')
-            .upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: true });
-        if (catErr) throw catErr;
+        await upsertCategoryRowsSafe(sb, userId, DEFAULT_CATEGORIES, { ignoreDuplicates: true });
     }
 }
 
@@ -138,6 +183,10 @@ export async function loadUserState(userId) {
         return loadUserState(userId);
     }
 
+    if (Array.isArray(categoriesRes.data) && categoriesRes.data.length > 0) {
+        categoriesHasArchivedCol = Object.prototype.hasOwnProperty.call(categoriesRes.data[0], 'archived');
+    }
+
     const { state, migrated } = migrateStateIfNeeded({
         settings: settingsRes.data,
         categories: categoriesRes.data || [],
@@ -146,7 +195,11 @@ export async function loadUserState(userId) {
     });
 
     if (migrated) {
-        await saveSettings(userId, { schema_version: state.settings.schema_version });
+        try {
+            await saveSettings(userId, { schema_version: state.settings.schema_version });
+        } catch (err) {
+            console.warn('Aggiornamento schema_version rimandato:', err);
+        }
     }
 
     return state;
@@ -173,26 +226,14 @@ export async function saveSettings(userId, patch) {
 
 export async function upsertCategory(userId, category) {
     const sb = getSupabaseClient();
-    const clean = normalizeCategory(category, category.sort_order || 0);
-    const { data, error } = await sb
-        .from('categories')
-        .upsert({ user_id: userId, ...clean }, { onConflict: 'user_id,id' })
-        .select()
-        .single();
-    if (error) throw error;
+    const data = await upsertCategoryRowsSafe(sb, userId, [category], { single: true });
     return normalizeCategory(data, data.sort_order);
 }
 
 export async function saveCategoriesOrder(userId, categories) {
     const sb = getSupabaseClient();
-    const payload = categories.map((cat, idx) => ({
-        user_id: userId,
-        ...normalizeCategory({ ...cat, sort_order: idx + 1 }, idx)
-    }));
-    const { error } = await sb
-        .from('categories')
-        .upsert(payload, { onConflict: 'user_id,id' });
-    if (error) throw error;
+    const ordered = categories.map((cat, idx) => ({ ...cat, sort_order: idx + 1 }));
+    await upsertCategoryRowsSafe(sb, userId, ordered);
 }
 
 export async function deleteCategory(userId, categoryId) {
@@ -273,12 +314,7 @@ export async function restoreFromBackup(userId, state) {
     await saveSettings(userId, state.settings);
 
     if (state.categories.length > 0) {
-        const catRows = state.categories.map((c, idx) => ({
-            user_id: userId,
-            ...normalizeCategory(c, idx)
-        }));
-        const { error } = await sb.from('categories').upsert(catRows, { onConflict: 'user_id,id' });
-        if (error) throw error;
+        await upsertCategoryRowsSafe(sb, userId, state.categories);
     }
 
     const validCategoryIds = new Set(state.categories.map(c => c.id));

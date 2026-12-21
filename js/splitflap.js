@@ -41,11 +41,12 @@ export function layoutSplitFlapText(rawText, {
 
     if (!trimmed) {
         if (!focused) {
+            const placeholderWord = 'NOTA';
             const midRow = Math.floor(rows / 2);
-            const startCol = Math.floor((cols - 5) / 2);
-            grid[midRow][startCol] = '·';
-            grid[midRow][startCol + 2] = '·';
-            grid[midRow][startCol + 4] = '·';
+            const startCol = Math.floor((cols - placeholderWord.length) / 2);
+            for (let k = 0; k < placeholderWord.length; k++) {
+                grid[midRow][startCol + k] = placeholderWord[k];
+            }
             return {
                 grid,
                 isPlaceholder: true,
@@ -187,6 +188,120 @@ export function layoutSplitFlapText(rawText, {
     };
 }
 
+// ============================================================================
+// MOTORE CONDIVISO DI FLIP MECCANICO 1-SHOT (POOLING DOM, ZERO ALLOCAZIONI)
+// Usato sia dal cartellone Note sia dal display Cronometro dedicato.
+// ============================================================================
+function createCellStateEntry(el, initialCh = ' ') {
+    return {
+        el,
+        topGlyph: el.querySelector('.sf-top .sf-glyph'),
+        botGlyph: el.querySelector('.sf-bot .sf-glyph'),
+        ch: initialCh,
+        placeholder: false,
+        animTop: null,
+        animBot: null,
+        leafTop: null,
+        leafTopGlyph: null,
+        leafBot: null,
+        leafBotGlyph: null
+    };
+}
+
+function ensureCellLeaves(cell) {
+    if (cell.leafTop && cell.leafBot) return;
+    const leafTop = document.createElement('span');
+    leafTop.className = 'sf-leaf sf-leaf-top';
+    const leafTopGlyph = document.createElement('span');
+    leafTopGlyph.className = 'sf-glyph';
+    leafTop.appendChild(leafTopGlyph);
+
+    const leafBot = document.createElement('span');
+    leafBot.className = 'sf-leaf sf-leaf-bot';
+    const leafBotGlyph = document.createElement('span');
+    leafBotGlyph.className = 'sf-glyph';
+    leafBot.appendChild(leafBotGlyph);
+
+    cell.el.appendChild(leafTop);
+    cell.el.appendChild(leafBot);
+    cell.leafTop = leafTop;
+    cell.leafTopGlyph = leafTopGlyph;
+    cell.leafBot = leafBot;
+    cell.leafBotGlyph = leafBotGlyph;
+}
+
+function stopCellFlip(cell) {
+    if (cell.animTop) {
+        try { cell.animTop.cancel(); } catch (_) {}
+        cell.animTop = null;
+    }
+    if (cell.animBot) {
+        try { cell.animBot.cancel(); } catch (_) {}
+        cell.animBot = null;
+    }
+    cell.el.classList.remove('is-flipping');
+}
+
+function applyCellImmediate(cell, nextCh, isPlaceholder = false) {
+    stopCellFlip(cell);
+    cell.ch = nextCh;
+    cell.placeholder = isPlaceholder;
+    cell.topGlyph.textContent = nextCh;
+    cell.botGlyph.textContent = nextCh;
+    cell.el.classList.toggle('is-empty', nextCh === ' ');
+    cell.el.classList.toggle('is-placeholder', isPlaceholder && nextCh !== ' ');
+}
+
+function flipCellOnce(cell, prevCh, nextCh, isPlaceholder, prefersReducedMotion, halfDur = 68) {
+    if (prefersReducedMotion() || nextCh === ' ' || typeof cell.el.animate !== 'function') {
+        applyCellImmediate(cell, nextCh, isPlaceholder);
+        return false;
+    }
+
+    stopCellFlip(cell);
+    ensureCellLeaves(cell);
+    cell.ch = nextCh;
+    cell.placeholder = isPlaceholder;
+
+    // Base superiore già sul nuovo carattere, base inferiore resta sul vecchio finché scende la paletta
+    cell.topGlyph.textContent = nextCh;
+    cell.botGlyph.textContent = prevCh;
+    cell.leafTopGlyph.textContent = prevCh;
+    cell.leafBotGlyph.textContent = nextCh;
+    cell.el.classList.remove('is-empty');
+    cell.el.classList.toggle('is-placeholder', isPlaceholder);
+    cell.el.classList.add('is-flipping');
+
+    const animTop = cell.leafTop.animate([
+        { transform: 'perspective(220px) rotateX(0deg)', opacity: 1 },
+        { transform: 'perspective(220px) rotateX(-90deg)', opacity: 0.78 }
+    ], {
+        duration: halfDur,
+        easing: 'cubic-bezier(0.55, 0.05, 0.85, 0.45)',
+        fill: 'forwards'
+    });
+
+    const animBot = cell.leafBot.animate([
+        { transform: 'perspective(220px) rotateX(90deg)', opacity: 0.78 },
+        { transform: 'perspective(220px) rotateX(0deg)', opacity: 1 }
+    ], {
+        delay: halfDur,
+        duration: halfDur,
+        easing: 'cubic-bezier(0.18, 0.72, 0.35, 1)',
+        fill: 'forwards'
+    });
+
+    cell.animTop = animTop;
+    cell.animBot = animBot;
+
+    animBot.onfinish = () => {
+        if (cell.animBot !== animBot) return;
+        cell.botGlyph.textContent = nextCh;
+        stopCellFlip(cell);
+    };
+    return true;
+}
+
 /**
  * Controller UI per il cartellone Split-Flap montato nella Home.
  */
@@ -237,19 +352,7 @@ export function createSplitFlapController(mountEl, {
     const doneBtn = mountEl.querySelector('#sf-done-btn');
     const overflowBtn = mountEl.querySelector('#sf-overflow-btn');
     const cellEls = Array.from(mountEl.querySelectorAll('.sf-cell'));
-    const cellState = cellEls.map(el => ({
-        el,
-        topGlyph: el.querySelector('.sf-top .sf-glyph'),
-        botGlyph: el.querySelector('.sf-bot .sf-glyph'),
-        ch: ' ',
-        placeholder: false,
-        animTop: null,
-        animBot: null,
-        leafTop: null,
-        leafTopGlyph: null,
-        leafBot: null,
-        leafBotGlyph: null
-    }));
+    const cellState = cellEls.map(el => createCellStateEntry(el, ' '));
 
     let isFocused = false;
     let currentValue = '';
@@ -268,102 +371,8 @@ export function createSplitFlapController(mountEl, {
         staggerQueue = [];
     };
 
-    const ensureCellLeaves = (cell) => {
-        if (cell.leafTop && cell.leafBot) return;
-        const leafTop = document.createElement('span');
-        leafTop.className = 'sf-leaf sf-leaf-top';
-        const leafTopGlyph = document.createElement('span');
-        leafTopGlyph.className = 'sf-glyph';
-        leafTop.appendChild(leafTopGlyph);
-
-        const leafBot = document.createElement('span');
-        leafBot.className = 'sf-leaf sf-leaf-bot';
-        const leafBotGlyph = document.createElement('span');
-        leafBotGlyph.className = 'sf-glyph';
-        leafBot.appendChild(leafBotGlyph);
-
-        cell.el.appendChild(leafTop);
-        cell.el.appendChild(leafBot);
-        cell.leafTop = leafTop;
-        cell.leafTopGlyph = leafTopGlyph;
-        cell.leafBot = leafBot;
-        cell.leafBotGlyph = leafBotGlyph;
-    };
-
-    const stopCellFlip = (cell) => {
-        if (cell.animTop) {
-            try { cell.animTop.cancel(); } catch (_) {}
-            cell.animTop = null;
-        }
-        if (cell.animBot) {
-            try { cell.animBot.cancel(); } catch (_) {}
-            cell.animBot = null;
-        }
-        cell.el.classList.remove('is-flipping');
-    };
-
-    const applyCellImmediate = (cell, nextCh, isPlaceholder) => {
-        stopCellFlip(cell);
-        cell.ch = nextCh;
-        cell.placeholder = isPlaceholder;
-        cell.topGlyph.textContent = nextCh;
-        cell.botGlyph.textContent = nextCh;
-        cell.el.classList.toggle('is-empty', nextCh === ' ');
-        cell.el.classList.toggle('is-placeholder', isPlaceholder && nextCh !== ' ');
-    };
-
-    /**
-     * Flip meccanico singolo (1-shot, ~136ms) con riutilizzo DOM zero-allocation.
-     * Gli spazi e le celle vuote non flippano mai.
-     */
-    const flipCellOnce = (cell, prevCh, nextCh, isPlaceholder) => {
-        if (prefersReducedMotion() || nextCh === ' ' || typeof cell.el.animate !== 'function') {
-            applyCellImmediate(cell, nextCh, isPlaceholder);
-            return;
-        }
-
-        stopCellFlip(cell);
-        ensureCellLeaves(cell);
-        cell.ch = nextCh;
-        cell.placeholder = isPlaceholder;
-
-        // Base superiore già sul nuovo carattere, base inferiore resta sul vecchio finché scende la paletta
-        cell.topGlyph.textContent = nextCh;
-        cell.botGlyph.textContent = prevCh;
-        cell.leafTopGlyph.textContent = prevCh;
-        cell.leafBotGlyph.textContent = nextCh;
-        cell.el.classList.remove('is-empty');
-        cell.el.classList.toggle('is-placeholder', isPlaceholder);
-        cell.el.classList.add('is-flipping');
-
-        const halfDur = 68; // 68 + 68 = 136ms totali (100% GPU compositor, zero allocazioni DOM)
-        const animTop = cell.leafTop.animate([
-            { transform: 'perspective(220px) rotateX(0deg)', opacity: 1 },
-            { transform: 'perspective(220px) rotateX(-90deg)', opacity: 0.78 }
-        ], {
-            duration: halfDur,
-            easing: 'cubic-bezier(0.55, 0.05, 0.85, 0.45)',
-            fill: 'forwards'
-        });
-
-        const animBot = cell.leafBot.animate([
-            { transform: 'perspective(220px) rotateX(90deg)', opacity: 0.78 },
-            { transform: 'perspective(220px) rotateX(0deg)', opacity: 1 }
-        ], {
-            delay: halfDur,
-            duration: halfDur,
-            easing: 'cubic-bezier(0.18, 0.72, 0.35, 1)',
-            fill: 'forwards'
-        });
-
-        cell.animTop = animTop;
-        cell.animBot = animBot;
-
-        animBot.onfinish = () => {
-            if (cell.animBot !== animBot) return;
-            cell.botGlyph.textContent = nextCh;
-            stopCellFlip(cell);
-        };
+    const doFlipCell = (cell, prevCh, nextCh, isPlaceholder) => {
+        flipCellOnce(cell, prevCh, nextCh, isPlaceholder, prefersReducedMotion, 68);
     };
 
     const updateCaretVisual = (caret) => {
@@ -414,7 +423,7 @@ export function createSplitFlapController(mountEl, {
                 if (item.nextCh === ' ') {
                     applyCellImmediate(item.cell, ' ', layout.isPlaceholder);
                 } else {
-                    flipCellOnce(item.cell, item.prevCh, item.nextCh, layout.isPlaceholder);
+                    doFlipCell(item.cell, item.prevCh, item.nextCh, layout.isPlaceholder);
                 }
             }
             return true;
@@ -447,7 +456,7 @@ export function createSplitFlapController(mountEl, {
                 const stepWave = (ts) => {
                     while (staggerQueue.length > 0 && staggerQueue[0].due <= ts) {
                         const job = staggerQueue.shift();
-                        flipCellOnce(job.cell, job.prevCh, job.nextCh, job.isPlaceholder);
+                        doFlipCell(job.cell, job.prevCh, job.nextCh, job.isPlaceholder);
                     }
                     if (staggerQueue.length > 0) {
                         staggerRafId = requestAnimationFrame(stepWave);
@@ -478,6 +487,7 @@ export function createSplitFlapController(mountEl, {
     };
 
     const onTextareaFocus = () => {
+        clearPendingDayFlips();
         isFocused = true;
         housingEl.classList.add('is-focused');
         renderGrid(textareaEl.value, { mode: 'instant' });
@@ -524,6 +534,9 @@ export function createSplitFlapController(mountEl, {
     doneBtn?.addEventListener('mousedown', onDoneMouseDown);
     doneBtn?.addEventListener('click', onDoneClick);
     overflowBtn?.addEventListener('click', onOverflowClick);
+
+    // Mostra subito il placeholder centrato "NOTA" al montaggio (stato vuoto iniziale)
+    renderGrid('', { mode: 'instant' });
 
     return {
         setValue(nextText, { animateDay = false } = {}) {
@@ -584,6 +597,212 @@ export function createSplitFlapController(mountEl, {
             doneBtn?.removeEventListener('mousedown', onDoneMouseDown);
             doneBtn?.removeEventListener('click', onDoneClick);
             overflowBtn?.removeEventListener('click', onOverflowClick);
+        }
+    };
+}
+
+// ============================================================================
+// SECONDO SPLIT-FLAP DEDICATO AL CRONOMETRO (MM:SS -> HH:MM:SS, POOL DOM FISSO)
+// Non tocca mai il cartellone Note: aggiorna esclusivamente le cifre che cambiano.
+// ============================================================================
+export function formatChronoDisplay(totalSeconds) {
+    const safeSec = Math.max(0, Math.min(359999, Math.floor(Number(totalSeconds) || 0)));
+    const hrs = Math.floor(safeSec / 3600);
+    const mins = Math.floor((safeSec % 3600) / 60);
+    const secs = safeSec % 60;
+    const hh = String(hrs).padStart(2, '0');
+    const mm = String(mins).padStart(2, '0');
+    const ss = String(secs).padStart(2, '0');
+    const showHours = hrs > 0;
+    return {
+        showHours,
+        digits: [hh[0], hh[1], mm[0], mm[1], ss[0], ss[1]],
+        text: showHours ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`
+    };
+}
+
+export function createChronoSplitFlapController(mountEl, {
+    prefersReducedMotion = () => false,
+    onInputFocus = () => {},
+    onInputPreview = () => {},
+    onInputCommit = () => {},
+    onInputCancel = () => {}
+} = {}) {
+    if (!mountEl) return null;
+
+    const digitMarkup = (idx, isHour = false) => `
+        <span class="sf-cell chrono-sf-cell${isHour ? ' is-hour-slot' : ''}" data-chrono-digit="${idx}">
+            <span class="sf-half sf-top"><span class="sf-glyph">0</span></span>
+            <span class="sf-half sf-bot"><span class="sf-glyph">0</span></span>
+        </span>
+    `;
+
+    mountEl.innerHTML = `
+        <div class="chrono-sf-housing" id="chrono-sf-housing" role="timer" aria-live="off" aria-label="Cronometro 00:00">
+            <span class="sf-screw tl" aria-hidden="true"></span>
+            <span class="sf-screw tr" aria-hidden="true"></span>
+            <span class="sf-screw bl" aria-hidden="true"></span>
+            <span class="sf-screw br" aria-hidden="true"></span>
+            <span class="chrono-sf-led" aria-hidden="true"></span>
+
+            <div class="chrono-sf-digits" aria-hidden="true">
+                ${digitMarkup(0, true)}
+                ${digitMarkup(1, true)}
+                <span class="chrono-sf-colon is-hour-slot">:</span>
+                ${digitMarkup(2)}
+                ${digitMarkup(3)}
+                <span class="chrono-sf-colon">:</span>
+                ${digitMarkup(4)}
+                ${digitMarkup(5)}
+            </div>
+
+            <input id="hab-time-input"
+                   class="chrono-sf-input-overlay"
+                   type="text"
+                   inputmode="decimal"
+                   autocomplete="off"
+                   aria-label="Tocca per modificare i minuti">
+        </div>
+    `;
+
+    const housingEl = mountEl.querySelector('#chrono-sf-housing');
+    const inputEl = mountEl.querySelector('#hab-time-input');
+    const digitEls = Array.from(mountEl.querySelectorAll('.chrono-sf-cell'));
+    const cells = digitEls.map(el => createCellStateEntry(el, '0'));
+    let lastSeconds = 0;
+    let lastFormatted = '00:00';
+    let lastChangedCount = 0;
+    let showHoursActive = false;
+    let isFocused = false;
+    let dirtyWhileFocused = false;
+
+    const onFocus = () => {
+        isFocused = true;
+        dirtyWhileFocused = false;
+        housingEl.classList.add('is-focused');
+        onInputFocus(inputEl);
+        try { inputEl.select(); } catch (_) {}
+    };
+
+    const onInput = () => {
+        dirtyWhileFocused = true;
+        onInputPreview(inputEl.value);
+    };
+
+    const onKeydown = (ev) => {
+        if (ev.key === 'Enter') {
+            ev.preventDefault();
+            inputEl.blur();
+        } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            dirtyWhileFocused = false;
+            onInputCancel(inputEl);
+            inputEl.blur();
+        }
+    };
+
+    const onBlur = () => {
+        isFocused = false;
+        housingEl.classList.remove('is-focused');
+        if (dirtyWhileFocused) {
+            dirtyWhileFocused = false;
+            onInputCommit(inputEl.value);
+        }
+    };
+
+    const onChange = () => {
+        if (!isFocused && dirtyWhileFocused) {
+            dirtyWhileFocused = false;
+            onInputCommit(inputEl.value);
+        } else if (isFocused) {
+            dirtyWhileFocused = false;
+            onInputCommit(inputEl.value);
+        }
+    };
+
+    inputEl?.addEventListener('focus', onFocus);
+    inputEl?.addEventListener('input', onInput);
+    inputEl?.addEventListener('keydown', onKeydown);
+    inputEl?.addEventListener('blur', onBlur);
+    inputEl?.addEventListener('change', onChange);
+
+    return {
+        setSeconds(totalSeconds, { animate = true } = {}) {
+            const safeSec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+            const fmt = formatChronoDisplay(safeSec);
+            lastSeconds = safeSec;
+            lastFormatted = fmt.text;
+
+            if (fmt.showHours !== showHoursActive) {
+                showHoursActive = fmt.showHours;
+                housingEl.classList.toggle('is-hours', showHoursActive);
+            }
+
+            let changed = 0;
+            const startIdx = fmt.showHours ? 0 : 2;
+            for (let i = 0; i < 6; i++) {
+                const cell = cells[i];
+                const nextDigit = fmt.digits[i];
+                if (cell.ch === nextDigit) continue;
+                changed++;
+                if (animate && i >= startIdx) {
+                    flipCellOnce(cell, cell.ch, nextDigit, false, prefersReducedMotion, 62);
+                } else {
+                    applyCellImmediate(cell, nextDigit, false);
+                }
+            }
+            lastChangedCount = changed;
+            if (changed > 0) {
+                housingEl.setAttribute('aria-label', `Cronometro ${fmt.text}`);
+            }
+            return changed;
+        },
+
+        setInputValue(val, ariaLabel = null) {
+            if (!inputEl) return;
+            if (!isFocused) {
+                inputEl.value = String(val ?? '');
+            }
+            if (ariaLabel) {
+                inputEl.setAttribute('aria-label', ariaLabel);
+            }
+        },
+
+        setRunning(isRunning) {
+            housingEl.classList.toggle('is-running', Boolean(isRunning));
+        },
+
+        isFocused() {
+            return isFocused;
+        },
+
+        blur() {
+            inputEl?.blur();
+        },
+
+        getInputEl() {
+            return inputEl;
+        },
+
+        getSeconds() {
+            return lastSeconds;
+        },
+
+        getFormattedText() {
+            return lastFormatted;
+        },
+
+        getLastChangedCount() {
+            return lastChangedCount;
+        },
+
+        destroy() {
+            for (const cell of cells) stopCellFlip(cell);
+            inputEl?.removeEventListener('focus', onFocus);
+            inputEl?.removeEventListener('input', onInput);
+            inputEl?.removeEventListener('keydown', onKeydown);
+            inputEl?.removeEventListener('blur', onBlur);
+            inputEl?.removeEventListener('change', onChange);
         }
     };
 }

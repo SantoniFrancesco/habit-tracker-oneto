@@ -1,6 +1,6 @@
 {
-  "name": "Semaforo — Oneto Habit Tracker",
-  "short_name": "Semaforo",
+  "name": "Oneto",
+  "short_name": "Oneto",
   "description": "Habit tracker industriale e minimale con Oneto l'Okapi.",
   "start_url": "./index.html",
   "scope": "./",

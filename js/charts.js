@@ -4,7 +4,7 @@
  * e statistiche calcolate esclusivamente sui giorni registrati (escludendo i vuoti).
  */
 
-import { getNumericSemaphoreColor, getNumericThresholds } from './migrations.js?v=20';
+import { getNumericSemaphoreColor, getNumericThresholds } from './migrations.js';
 
 function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, m => ({

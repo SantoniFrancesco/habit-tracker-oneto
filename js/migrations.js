@@ -3,9 +3,10 @@
  * Garantisce che futuri aggiornamenti dell'app non corrompano né perdano mai i dati.
  */
 
-import { CONFIG } from './config.js?v=20';
+import { CONFIG } from './config.js';
 
 export const CURRENT_SCHEMA_VERSION = CONFIG.SCHEMA_VERSION;
+export const ARCHIVED_ICON_PREFIX = '__arch__:';
 
 export const DEFAULT_SETTINGS = {
     schema_version: CURRENT_SCHEMA_VERSION,
@@ -69,10 +70,17 @@ export function normalizeCategory(cat, index = 0) {
         ? getNumericThresholds(cat)
         : { yellowMin: null, greenMin: null };
 
+    const rawIcon = String(cat.icon || '').trim();
+    const hasArchiveTag = rawIcon.startsWith(ARCHIVED_ICON_PREFIX);
+    const cleanIcon = hasArchiveTag
+        ? rawIcon.slice(ARCHIVED_ICON_PREFIX.length).trim()
+        : rawIcon;
+    const archived = typeof cat.archived === 'boolean' ? cat.archived : hasArchiveTag;
+
     return {
         id: String(cat.id || `cat_${Date.now()}_${index}`),
         name: String(cat.name || 'Nuova abitudine').trim(),
-        icon: String(cat.icon || (type === 'numeric' ? '📊' : '●')).trim(),
+        icon: cleanIcon || (type === 'numeric' ? '📊' : '●'),
         type,
         frequency,
         unit: type === 'numeric' ? String(cat.unit || 'min').trim() : '',
@@ -80,14 +88,13 @@ export function normalizeCategory(cat, index = 0) {
         quick_chips: type === 'numeric' ? [yellowMin, greenMin] : [],
         target: type === 'numeric' ? greenMin : null,
         color: String(cat.color || '#60A5FA'),
-        sort_order: Number.isFinite(Number(cat.sort_order)) ? Number(cat.sort_order) : index + 1
+        sort_order: Number.isFinite(Number(cat.sort_order)) ? Number(cat.sort_order) : index + 1,
+        archived
     };
 }
 
 /**
- * Registro delle migrazioni incrementali.
- * Quando in futuro porterai SCHEMA_VERSION a 2, aggiungi qui la chiave `2: (state) => { ... }`
- * senza mai rimuovere campi esistenti.
+ * Registro delle migrazioni incrementali non distruttive.
  */
 const MIGRATIONS = {
     1: (state) => {
@@ -99,6 +106,18 @@ const MIGRATIONS = {
         state.categories = (state.categories || [])
             .map((c, idx) => normalizeCategory(c, idx))
             .sort((a, b) => a.sort_order - b.sort_order);
+        return state;
+    },
+    2: (state) => {
+        // v2: aggiunge lo stato non distruttivo `archived: boolean` su ogni categoria
+        state.categories = (state.categories || [])
+            .map((c, idx) => normalizeCategory(c, idx))
+            .sort((a, b) => a.sort_order - b.sort_order);
+        state.settings = {
+            ...DEFAULT_SETTINGS,
+            ...(state.settings || {}),
+            schema_version: 2
+        };
         return state;
     }
 };

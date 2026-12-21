@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Oneto</title>
+    <meta name="description" content="Habit tracker industriale e gentile con Oneto l'Okapi.">
+    <meta name="theme-color" content="#F2EBE0" id="meta-theme-color">
+
+    <!-- PWA iOS & Android -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Oneto">
+    <link id="apple-touch-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23EEE6DC'/%3E%3Ccircle cx='90' cy='96' r='54' fill='%23833B30'/%3E%3Ccircle cx='72' cy='92' r='6' fill='%23FFF'/%3E%3Ccircle cx='108' cy='92' r='6' fill='%23FFF'/%3E%3Cellipse cx='90' cy='116' rx='24' ry='16' fill='%23EAD6C4'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232C2928'/%3E%3Cpath d='M18 14 L24 26 M46 14 L40 26' stroke='%23833B30' stroke-width='4' stroke-linecap='round'/%3E%3Cellipse cx='16' cy='27' rx='8' ry='5' transform='rotate(-22 16 27)' fill='%23833B30'/%3E%3Cellipse cx='48' cy='27' rx='8' ry='5' transform='rotate(22 48 27)' fill='%23833B30'/%3E%3Ccircle cx='32' cy='35' r='18' fill='%23833B30'/%3E%3Cellipse cx='32' cy='43' rx='10' ry='7' fill='%23EAD6C4'/%3E%3Ccircle cx='25' cy='33' r='2.5' fill='%23FFF'/%3E%3Ccircle cx='39' cy='33' r='2.5' fill='%23FFF'/%3E%3C/svg%3E">
+
+    <!-- Tipografia coerente: segnaletica urbana Barlow + monospaziato industriale IBM Plex Mono (SIL OFL 1.1) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Applica subito il tema salvato per evitare flash -->
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('oneto_theme');
+                const theme = (saved === 'light' || saved === 'dark') ? saved : 'light';
+                document.documentElement.setAttribute('data-theme', theme);
+                const meta = document.getElementById('meta-theme-color');
+                if (meta) meta.setAttribute('content', theme === 'light' ? '#F2EBE0' : '#25211D');
+            } catch (_) {}
+        })();
+    </script>
+
+    <!-- Stili gestiti da Vite con cache-busting automatico -->
+  <script type="module" crossorigin src="./assets/index-i-UE7-Xi.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BqRxyfEw.css">
+</head>
+<body>
+    <!-- Contenitore Toast discreti -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Popover fluttuante modifica rapida storico & categorie -->
+    <div id="cell-popover-backdrop" class="popover-backdrop hidden"></div>
+    <div id="cell-popover" class="cell-popover hidden" role="dialog" aria-modal="true" aria-label="Modifica rapida"></div>
+
+    <!-- Modale generico -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+        <div id="modal-box" class="modal-box" role="dialog" aria-modal="true"></div>
+    </div>
+
+    <!-- Root principale -->
+    <div id="app-root" class="app-root">
+        <div class="boot-loader">
+            <div class="boot-spinner"></div>
+            <p>Oneto sta preparando l'habitat…</p>
+        </div>
+    </div>
+
+    <!-- Watchdog di avvio: impedisce caricamenti infiniti in caso di cache moduli non allineata o rete bloccata -->
+    <script>
+        (function () {
+            window.__onetoBooted = false;
+            var bootErrorMsg = '';
+            var renderRecovery = function (reason) {
+                if (window.__onetoBooted) return;
+                var root = document.getElementById('app-root');
+                if (!root) return;
+                var detail = reason || bootErrorMsg || 'Possibile cache del browser non allineata dopo un aggiornamento.';
+                root.innerHTML =
+                    '<div class="login-screen" style="text-align:center">' +
+                        '<div class="login-hero">' +
+                            '<h1>Oneto</h1>' +
+                            '<p>Avvio bloccato: ' + String(detail).replace(/[<>&"]/g, '') + '</p>' +
+                        '</div>' +
+                        '<button type="button" class="btn btn-primary btn-block" id="hard-reload-btn">Ricarica pulita</button>' +
+                    '</div>';
+                var btn = document.getElementById('hard-reload-btn');
+                if (btn) {
+                    btn.addEventListener('click', function () {
+                        var url = new URL(window.location.href);
+                        url.searchParams.set('reload', String(Date.now()));
+                        window.location.replace(url.toString());
+                    });
+                }
+            };
+            window.addEventListener('error', function (ev) {
+                if (window.__onetoBooted) return;
+                bootErrorMsg = (ev && ev.message) ? ev.message : 'Errore caricamento script/moduli.';
+                setTimeout(function () { renderRecovery(bootErrorMsg); }, 250);
+            });
+            window.addEventListener('unhandledrejection', function (ev) {
+                if (window.__onetoBooted) return;
+                var msg = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Errore di inizializzazione.';
+                bootErrorMsg = msg;
+                setTimeout(function () { renderRecovery(bootErrorMsg); }, 250);
+            });
+            setTimeout(function () {
+                if (!window.__onetoBooted) {
+                    renderRecovery(bootErrorMsg || 'I moduli non si sono avviati (cache browser o file://). Usa "Ricarica pulita" o apri l\'app con npm run dev.');
+                }
+            }, 5000);
+        })();
+    </script>
+
+    <!-- Supabase JS v2 via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Entrypoint ES Module gestito da Vite -->
+</body>
+</html>

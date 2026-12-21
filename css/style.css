@@ -1,5 +1,5 @@
 /* ============================================================================
-   LAYOUT & COMPONENTI — SEMAFORO (Oneto Habit Tracker)
+   LAYOUT & COMPONENTI — ONETO
    Restyling UX/UI: 3D stilizzato, industriale, caldo e coerente.
    Gerarchia compatta: Topbar -> Mese + Timeline -> Categoria -> Habitat 3D & Semaforo -> Nav
    ============================================================================ */
@@ -376,7 +376,7 @@ button {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
     touch-action: pan-x pan-y;
-    padding: calc(4.2cqw + var(--safe-top)) 4% clamp(5.5rem, 22cqw, 7.25rem);
+    padding: calc(4.2cqw + var(--safe-top)) 4cqw clamp(5.5rem, 22cqw, 7.25rem);
 }
 
 /* Facciata frontale del marciapiede: 3 mattonelle uguali allineate alle fughe prospettiche fino al fondo */
@@ -1023,120 +1023,201 @@ button {
 .hab-wash-layer.is-on { opacity: 0.24; }
 [data-theme="dark"] .hab-wash-layer.is-on { opacity: 0.32; }
 
-/* === BARRA TEMPO SOPRA IL SEMAFORO (SOLO CATEGORIE A TEMPO: TEMPO + TASTI − / +) === */
+/* === CARTELLONE CRONOMETRO CENTRATO SOPRA IL SEMAFORO (SOLO CATEGORIE A TEMPO) === */
 .hab-time-bar {
     position: absolute;
-    left: var(--sem-left);
-    bottom: calc(var(--floor-line) + var(--ped-h) + var(--sem-h) + var(--sem-w) * 0.065 + clamp(0.4rem, 2.1cqh, 0.9rem));
+    left: calc(var(--sem-left) + var(--sem-w) * 0.5);
+    bottom: calc(var(--floor-line) + var(--ped-h) + var(--sem-h) + var(--sem-w) * 0.065 + clamp(0.4rem, 1.9cqh, 0.85rem));
     z-index: 16;
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 2.8cqw;
-    transition: opacity 200ms var(--ease-smooth);
+    gap: clamp(0.24rem, 0.9cqh, 0.4rem);
+    transform: translate3d(-50%, 0, 0);
+    transition: opacity 200ms var(--ease-smooth), transform 240ms var(--ease-spring);
 }
 
 .hab-time-bar.is-hidden {
     opacity: 0;
+    transform: translate3d(-50%, -6px, 0);
     pointer-events: none;
 }
 
-.hab-time-readout {
-    min-width: var(--sem-w);
-    padding: 0.2rem 0.35rem;
-    border-radius: var(--radius-xs);
-    border-bottom: 1.5px dashed var(--border-strong);
-    display: inline-flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 0.35ch;
-    cursor: text;
-    transition: border-color var(--t-fast), background var(--t-fast);
+/* Secondo split-flap compatto e cliccabile/modificabile direttamente (MM:SS / HH:MM:SS) */
+.chrono-sf-mount {
+    flex-shrink: 0;
 }
 
-.hab-time-readout:focus-within {
-    border-bottom-color: var(--accent);
-    border-bottom-style: solid;
-    background: var(--bg-card);
-}
-
-.hab-time-input {
-    width: 1.6ch;
-    min-width: 1.4ch;
-    max-width: 6.5ch;
-    border: none;
-    background: transparent;
-    padding: 0;
-    outline: none;
-    font-family: var(--font-mono);
-    font-size: clamp(1rem, min(5.4cqw, 4.3cqh), 1.45rem);
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    line-height: 1.05;
-    text-align: right;
-    color: var(--text-primary);
-    -moz-appearance: textfield;
-}
-
-.hab-time-input::-webkit-outer-spin-button,
-.hab-time-input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-
-.hab-time-input::placeholder {
-    color: var(--text-muted);
-    opacity: 0.65;
-}
-
-.hab-time-unit {
-    font-family: var(--font-mono);
-    font-size: clamp(0.62rem, min(2.7cqw, 2.2cqh), 0.78rem);
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-    opacity: 0.85;
-}
-
-.hab-time-steppers {
+.chrono-sf-housing {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 1.4cqw;
+    padding: 1.5cqw 2cqw;
+    border-radius: 2.1cqw;
+    background: linear-gradient(172deg, var(--sf-housing-top) 0%, var(--sf-housing-bot) 100%);
+    border: 1px solid var(--metal-rim);
+    box-shadow:
+        6px 9px 18px rgba(44, 33, 25, 0.22),
+        2px 3px 6px rgba(44, 33, 25, 0.14),
+        inset 0 1px 0 var(--metal-spec),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.42);
+    contain: layout style;
+    transition: border-color 180ms var(--ease-smooth);
 }
 
-.hab-time-btn {
-    width: clamp(1.7rem, min(7.4cqw, 6cqh), 2.15rem);
-    height: clamp(1.7rem, min(7.4cqw, 6cqh), 2.15rem);
-    border-radius: var(--radius-sm);
-    background: var(--bg-card);
-    border: 1px solid var(--border-strong);
-    box-shadow: var(--shadow-sm);
-    color: var(--text-primary);
+.chrono-sf-housing.is-running {
+    border-color: rgba(189, 112, 82, 0.68);
+}
+
+.chrono-sf-housing.is-focused {
+    border-color: rgba(189, 112, 82, 0.92);
+}
+
+.chrono-sf-input-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    font-size: 16px;
+    opacity: 0;
+    z-index: 6;
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.chrono-sf-housing.is-focused .chrono-sf-cell[data-chrono-digit="3"]::before {
+    content: "";
+    position: absolute;
+    left: 16%;
+    right: 16%;
+    bottom: 8%;
+    height: 9%;
+    border-radius: 1px;
+    background: var(--accent);
+    z-index: 5;
+    animation: sfCaretPulse 1.05s steps(2, start) infinite;
+}
+
+.chrono-sf-led {
+    position: absolute;
+    top: 0.95cqw;
+    right: 2.1cqw;
+    width: clamp(3.5px, 1.05cqw, 4.5px);
+    height: clamp(3.5px, 1.05cqw, 4.5px);
+    border-radius: 50%;
+    background: rgba(244, 237, 226, 0.20);
+    pointer-events: none;
+    transition: background 180ms var(--ease-smooth), opacity 180ms var(--ease-smooth);
+}
+
+.chrono-sf-housing.is-running .chrono-sf-led {
+    background: var(--accent);
+    box-shadow: 0 0 6px rgba(189, 112, 82, 0.72);
+    animation: chronoLedPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes chronoLedPulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.42; }
+}
+
+.chrono-sf-digits {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55cqw;
+    pointer-events: none;
+}
+
+.chrono-sf-cell {
+    width: clamp(16.5px, 5.1cqw, 22px);
+    height: clamp(22px, 6.9cqw, 30px);
+    border-radius: 0.7cqw;
+    font-size: clamp(11px, 3.6cqw, 15.5px);
+}
+
+.chrono-sf-housing.is-hours .chrono-sf-cell {
+    width: clamp(12.5px, 3.9cqw, 17px);
+    height: clamp(19.5px, 6.0cqw, 26px);
+    font-size: clamp(9.2px, 2.95cqw, 13px);
+}
+
+.chrono-sf-colon {
     font-family: var(--font-mono);
-    font-size: clamp(0.95rem, min(4.2cqw, 3.4cqh), 1.2rem);
+    font-size: clamp(10.5px, 3.3cqw, 14px);
     font-weight: 700;
     line-height: 1;
+    color: var(--sf-glyph-muted);
+    padding: 0 0.1cqw;
+    user-select: none;
+}
+
+.chrono-sf-housing.is-running .chrono-sf-colon {
+    color: var(--sf-glyph);
+    animation: chronoColonBeat 1s steps(2, start) infinite;
+}
+
+@keyframes chronoColonBeat {
+    0%, 100% { opacity: 0.92; }
+    50%      { opacity: 0.42; }
+}
+
+.chrono-sf-housing .is-hour-slot {
+    display: none;
+}
+
+.chrono-sf-housing.is-hours .is-hour-slot {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transform: scale(1) translateZ(0);
-    transition: transform 130ms var(--ease-spring), border-color 140ms, color 140ms, opacity 140ms;
 }
 
-.hab-time-btn:hover:not(:disabled) {
-    border-color: var(--accent);
+/* Scala soglie live compatta sotto il cartellone cronometro */
+.hab-time-thresholds {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.48rem;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: clamp(0.52rem, min(2.15cqw, 1.75cqh), 0.62rem);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
 }
 
-.hab-time-btn:active:not(:disabled) {
-    transform: scale(0.91) translateZ(0);
-    border-color: var(--accent);
-    color: var(--accent);
+.chrono-th-band {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    opacity: 0.68;
+    transition: opacity 180ms var(--ease-smooth), color 180ms var(--ease-smooth);
 }
 
-.hab-time-btn:disabled {
-    opacity: 0.30;
-    cursor: default;
+.chrono-th-band.is-reached {
+    opacity: 1;
+    color: var(--text-primary);
+    font-weight: 700;
 }
+
+.chrono-th-dot {
+    width: clamp(4.5px, 1.35cqw, 6px);
+    height: clamp(4.5px, 1.35cqw, 6px);
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.chrono-th-dot.red { background: var(--sem-red); }
+.chrono-th-dot.yellow { background: var(--sem-yellow); }
+.chrono-th-dot.green { background: var(--sem-green); }
 
 /* === SEMAFORO 3D SU PALO TORNITO — TUTTE LE MISURE DERIVANO DA --sem-w === */
 .semaphore-tower-anchor {
@@ -1168,6 +1249,19 @@ button {
     box-shadow:
         4px 3px 8px rgba(42, 31, 24, 0.16),
         inset 0 1px 0 rgba(255, 248, 240, 0.22);
+    transition: border-color 200ms var(--ease-smooth), box-shadow 200ms var(--ease-smooth);
+}
+
+.semaphore-cap.is-auto {
+    border-color: rgba(189, 112, 82, 0.52);
+}
+
+.semaphore-cap.is-chrono-live {
+    border-color: rgba(189, 112, 82, 0.88);
+    box-shadow:
+        0 -2px 9px rgba(189, 112, 82, 0.42),
+        4px 3px 8px rgba(42, 31, 24, 0.16),
+        inset 0 1px 0 rgba(255, 232, 214, 0.45);
 }
 
 /* Scocca monolitica 3D in alluminio antracite opaco con smusso perimetrale */
@@ -1256,6 +1350,28 @@ button {
 }
 
 /* In modalità a tempo, le lenti riflettono i target e non sono cliccabili direttamente */
+.semaphore-chassis.is-auto {
+    border-color: rgba(189, 112, 82, 0.36);
+}
+
+.semaphore-chassis.is-auto::after {
+    content: "AUTO";
+    position: absolute;
+    left: 50%;
+    bottom: 2.3%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: clamp(6px, calc(var(--sem-w) * 0.075), 8px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: rgba(244, 237, 226, 0.48);
+    pointer-events: none;
+}
+
+.semaphore-chassis.is-chrono-live::after {
+    color: var(--accent);
+}
+
 .semaphore-chassis.is-auto .tower-lens {
     cursor: default;
     pointer-events: none;
@@ -1469,7 +1585,7 @@ button {
     transform-origin: 50% 50%;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    padding: 0.3cqh 3%;
+    padding: 0.3cqh clamp(0.75rem, 6.5%, 1.05rem);
     background: none;
     border: none;
     box-shadow: none;
@@ -1484,6 +1600,31 @@ button {
 .cat-wheel-dial.is-spinning .cat-wheel-item {
     will-change: transform, opacity;
 }
+
+.cat-wheel-title-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+}
+
+.cat-wheel-status-dot {
+    position: absolute;
+    right: calc(100% + 0.36rem);
+    top: 50%;
+    transform: translate3d(0, -50%, 0);
+    width: clamp(5px, 1.55cqw, 6.5px);
+    height: clamp(5px, 1.55cqw, 6.5px);
+    border-radius: 50%;
+    background: transparent;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cat-wheel-status-dot.red { background: var(--sem-red); }
+.cat-wheel-status-dot.yellow { background: var(--sem-yellow); }
+.cat-wheel-status-dot.green { background: var(--sem-green); }
 
 .cat-wheel-title {
     max-width: 100%;
@@ -1532,6 +1673,190 @@ button {
     color: var(--accent);
 }
 
+.cat-wheel-meta .cat-mode-time {
+    color: var(--accent);
+}
+
+/* === PULSANTIERA INDUSTRIALE A 3 TASTI EMERGENTE DAL MARCIAPIEDE (−5 | PLAY/PAUSA | +5) === */
+.chrono-floor-dock {
+    position: absolute;
+    left: 51%;
+    bottom: var(--floor-line);
+    transform: translateX(-50%);
+    z-index: 15;
+    width: clamp(7.2rem, 33cqw, 8.9rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: auto;
+}
+
+.chrono-floor-dock.is-retracted {
+    pointer-events: none;
+}
+
+.chrono-floor-mask {
+    width: 100%;
+    padding: 0.35rem 3px 0;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+}
+
+.chrono-floor-slot {
+    width: 96%;
+    height: 3.5px;
+    margin-top: -1.5px;
+    border-radius: 999px;
+    background: rgba(34, 24, 18, 0.30);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.48), 0 1px 0 var(--sidewalk-seam-hi);
+    opacity: 0.92;
+    transition: opacity 220ms var(--ease-smooth), transform 260ms var(--ease-spring);
+}
+
+.chrono-floor-dock.is-retracted .chrono-floor-slot {
+    opacity: 0;
+    transform: scaleX(0.4);
+}
+
+/* Plinto basso monolitico in alluminio antracite opaco (identico a semaforo & split-flap) */
+.chrono-floor-deck {
+    position: relative;
+    width: 100%;
+    padding: 4px 5px 5px;
+    border-radius: 0.56rem 0.56rem 0.18rem 0.18rem;
+    background: linear-gradient(175deg, var(--metal-hi) 0%, var(--metal-top) 26%, var(--metal-mid) 70%, var(--metal-deep) 100%);
+    border: 1px solid var(--metal-rim);
+    border-bottom: none;
+    box-shadow:
+        6px 5px 14px rgba(34, 24, 18, 0.24),
+        inset 0 1px 0 var(--metal-spec),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.44);
+    display: grid;
+    grid-template-columns: 1fr 1.24fr 1fr;
+    gap: 4px;
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    transition: transform 340ms var(--ease-spring), opacity 200ms var(--ease-smooth);
+}
+
+.chrono-floor-dock.is-retracted .chrono-floor-deck {
+    transform: translate3d(0, 118%, 0);
+    opacity: 0;
+}
+
+.deck-rivet {
+    position: absolute;
+    top: 3px;
+    width: 2.5px;
+    height: 2.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(255, 246, 236, 0.44), var(--metal-deep));
+    pointer-events: none;
+}
+
+.deck-rivet.l { left: 3.5px; }
+.deck-rivet.r { right: 3.5px; }
+
+/* Alloggiamento incassato del singolo tasto meccanico */
+.chrono-key {
+    position: relative;
+    height: clamp(1.85rem, 7.6cqw, 2.2rem);
+    padding: 0 0 2.5px;
+    border-radius: 0.36rem;
+    background: #171413;
+    box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.82),
+        0 1px 0 rgba(255, 246, 236, 0.10);
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    transition: opacity 150ms var(--ease-smooth);
+}
+
+.chrono-key:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+
+/* Cappuccio tattile con corsa fisica verticale pulita (zero deformazioni) */
+.chrono-key-cap {
+    width: 100%;
+    height: 100%;
+    border-radius: 0.32rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate3d(0, 0, 0);
+    transition: transform 110ms var(--ease-spring), background 160ms var(--ease-smooth), box-shadow 160ms var(--ease-smooth);
+}
+
+/* Tasti secondari −5 / +5: grafite antracite satinata con serigrafia crema */
+.chrono-key-step .chrono-key-cap {
+    background: linear-gradient(180deg, #433E3B 0%, #2F2B29 62%, #24211F 100%);
+    border: 1px solid rgba(255, 246, 236, 0.14);
+    box-shadow:
+        0 2px 0 #141211,
+        inset 0 1px 0 rgba(255, 248, 240, 0.22);
+    color: var(--sf-glyph);
+}
+
+.chrono-key-glyph {
+    font-family: var(--font-mono);
+    font-size: clamp(0.62rem, 2.65cqw, 0.74rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+}
+
+/* Tasto centrale Play / Pausa: terracotta opaco industriale (stesso accento dell'app) */
+.chrono-key-play .chrono-key-cap {
+    background: linear-gradient(180deg, #CB7E60 0%, var(--accent) 58%, #96543B 100%);
+    border: 1px solid rgba(255, 242, 232, 0.26);
+    box-shadow:
+        0 2px 0 #5E3120,
+        inset 0 1px 0 rgba(255, 244, 234, 0.38);
+}
+
+.chrono-key-play.is-running .chrono-key-cap {
+    transform: translate3d(0, 1.5px, 0);
+    background: linear-gradient(180deg, #C97A5B 0%, #AF6245 60%, #894932 100%);
+    box-shadow:
+        0 1px 0 #5E3120,
+        0 0 8px rgba(189, 112, 82, 0.34),
+        inset 0 1px 0 rgba(255, 244, 234, 0.30);
+}
+
+.chrono-key:not(:disabled):active .chrono-key-cap,
+.chrono-key.is-pressing .chrono-key-cap {
+    transform: translate3d(0, 2.5px, 0);
+    box-shadow:
+        0 0 0 #141211,
+        inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Simbolo Play ▶ -> Pausa ❚❚ inciso sul tasto centrale */
+.chrono-play-icon {
+    position: relative;
+    display: block;
+    width: 0;
+    height: 0;
+    margin-left: 2px;
+    border-style: solid;
+    border-width: 4.5px 0 4.5px 7.5px;
+    border-color: transparent transparent transparent var(--accent-text);
+    opacity: 0.95;
+}
+
+.chrono-key-play.is-running .chrono-play-icon {
+    margin-left: 0;
+    width: 8px;
+    height: 9px;
+    border: none;
+    border-left: 2.6px solid var(--accent-text);
+    border-right: 2.6px solid var(--accent-text);
+}
+
 /* Adattamento automatico su camere molto basse (smartphone landscape o tastiera aperta) */
 @container chamber (aspect-ratio > 1.15) {
     .hab-right-panel {
@@ -1541,21 +1866,19 @@ button {
 
     .hab-time-bar {
         bottom: calc(var(--floor-line) + var(--ped-h) + var(--sem-h) + var(--sem-w) * 0.065 + 0.15rem);
-        gap: 2cqw;
+        gap: 0.15rem;
     }
 
-    .hab-time-readout {
-        padding: 0.05rem 0.25rem;
+    .hab-time-thresholds {
+        display: none;
     }
 
-    .hab-time-input {
-        font-size: 0.92rem;
+    .chrono-floor-dock {
+        width: 6.4rem;
     }
 
-    .hab-time-btn {
-        width: 1.45rem;
-        height: 1.45rem;
-        font-size: 0.85rem;
+    .chrono-key {
+        height: 1.55rem;
     }
 }
 
@@ -1569,6 +1892,11 @@ button {
     z-index: 14;
     transform: translate3d(62cqw, 0, 0);
     --oneto-stride-ms: 420ms;
+    --dodge-x: 0px;
+    --dodge-y: 0px;
+    --dodge-sx: 1;
+    --dodge-sy: 1;
+    --dodge-rot: 0deg;
     contain: layout style;
     pointer-events: none;
 }
@@ -1579,6 +1907,19 @@ button {
 
 .oneto-walker.is-offscreen {
     visibility: hidden;
+}
+
+.oneto-dodge {
+    width: 100%;
+    height: 100%;
+    transform-origin: center bottom;
+    transform: translate3d(var(--dodge-x, 0px), var(--dodge-y, 0px), 0) scale(var(--dodge-sx, 1), var(--dodge-sy, 1));
+    transition: transform 340ms var(--ease-spring);
+}
+
+.oneto-walker.is-dodging-crouch .oneto-dodge,
+.oneto-walker.is-dodging-edge .oneto-dodge {
+    will-change: transform;
 }
 
 .oneto-lean {
@@ -1594,6 +1935,11 @@ button {
 .oneto-walker.is-traveling.lean-right .oneto-lean { transform: rotate(3.2deg); }
 .oneto-walker.is-peeking.lean-left .oneto-lean { transform: rotate(-7.5deg) translateX(-2px); }
 .oneto-walker.is-peeking.lean-right .oneto-lean { transform: rotate(7.5deg) translateX(2px); }
+.oneto-walker.is-dodging-crouch .oneto-lean { transform: rotate(var(--dodge-rot, 3deg)); }
+.oneto-walker.is-dodging-edge.dodge-right .oneto-lean { transform: rotate(-7.5deg); }
+.oneto-walker.is-dodging-edge.dodge-left .oneto-lean { transform: rotate(7.5deg); }
+.oneto-walker.is-dodge-greet.dodge-right .oneto-lean { transform: translate3d(-9px, -2px, 0) rotate(-11deg); }
+.oneto-walker.is-dodge-greet.dodge-left .oneto-lean { transform: translate3d(9px, -2px, 0) rotate(11deg); }
 .oneto-walker.posture-shift .oneto-lean { transform: translateY(1px) rotate(1.1deg); }
 
 /* Respirazione GPU-composited sul wrapper HTML (zero repaint vettoriale continuo dell'SVG!) */
@@ -1691,11 +2037,14 @@ button {
     .oneto-walker.is-walking .oneto-body,
     .oneto-walker.is-walking .oneto-leg-l,
     .oneto-walker.is-walking .oneto-leg-r,
-    .sf-cell.is-caret::before {
+    .sf-cell.is-caret::before,
+    .chrono-sf-housing.is-running .chrono-sf-led,
+    .chrono-sf-housing.is-running .chrono-sf-colon {
         animation: none !important;
     }
 
     .oneto-walker,
+    .oneto-dodge,
     .oneto-lean,
     .oneto-head-pivot,
     .oneto-pupils,
@@ -1704,7 +2053,9 @@ button {
     .oneto-eye-lid,
     .lens-lit,
     .lens-bloom,
-    .hab-wash-layer {
+    .hab-wash-layer,
+    .chrono-floor-deck,
+    .chrono-key-cap {
         transition: none !important;
     }
 }
@@ -1930,8 +2281,8 @@ button {
 
 .chart-stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr));
-    gap: 0.4rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
     margin-top: 10px;
     padding-top: 4px;
 }
@@ -1948,15 +2299,25 @@ button {
 
 /* ============================================================================
    STORICO: GRIGLIA UNIFICATA DI PALLINI SENZA LINEE (7G & MESE) SULLA PARETE
-   Abitudini = Righe | Giorni cliccabili = Colonne -> apertura diretta in Habitat
+   Abitudini = Righe (altezza fissa costante, max 2 righe per nomi composti)
+   Giorni cliccabili = Colonne -> apertura diretta nell'Habitat
+   Vista Mese: tutti i 28-31 giorni in una sola schermata senza scroll orizzontale
    ============================================================================ */
 .hist-section {
     --hist-name-w: clamp(5.8rem, 30%, 8.2rem);
     --hist-head-h: 2.5rem;
-    --hist-row-h: 1.9rem;
+    --hist-row-h: 2.15rem;
     --hist-dot-size: clamp(0.625rem, 2.75cqw, 0.72rem);
-    --hist-m-col: clamp(1.64rem, 7.1cqw, 1.88rem);
     padding: 2px 0 4px;
+}
+
+/* In vista Mese sfrutta al massimo la larghezza disponibile senza toccare i bordi */
+.hist-section.is-month-section {
+    --hist-name-w: clamp(4.2rem, 19.5cqw, 5.4rem);
+    --hist-head-h: 1.95rem;
+    --hist-row-h: 2.1rem;
+    --hist-dot-size: clamp(6px, 1.8cqw, 7.8px);
+    margin-inline: -1.6cqw;
 }
 
 .hist-month-nav {
@@ -1964,7 +2325,7 @@ button {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 
 .hist-month-center {
@@ -2024,42 +2385,55 @@ button {
     display: flex;
     align-items: flex-start;
     width: 100%;
+    --m-days: 31;
 }
 
 .hist-names-col {
     flex: 0 0 var(--hist-name-w);
     min-width: 0;
-    padding-right: 8px;
+    padding-right: 7px;
+}
+
+.hist-matrix.is-month .hist-names-col {
+    padding-right: 1.6cqw;
 }
 
 .hist-corner-spacer {
     height: var(--hist-head-h);
+    margin-bottom: 4px;
 }
 
 .hist-habit-name {
     height: var(--hist-row-h);
     display: flex;
     align-items: center;
-    font-size: 0.8rem;
-    font-weight: 650;
     color: var(--text-primary);
-    line-height: 1.1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
-.hist-days-scroll {
+.hist-habit-name.is-archived {
+    color: var(--text-muted);
+}
+
+.hist-habit-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.78rem;
+    font-weight: 650;
+    line-height: 1.12;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.hist-matrix.is-month .hist-habit-text {
+    font-size: clamp(0.62rem, 2.75cqw, 0.72rem);
+    line-height: 1.1;
+}
+
+.hist-days-area {
     flex: 1 1 0;
     min-width: 0;
-}
-
-.hist-matrix.is-7d .hist-days-scroll {
-    overflow: visible;
-}
-
-.hist-matrix.is-7d .hist-days-inner {
-    width: 100%;
 }
 
 .hist-matrix.is-7d .hist-days-head,
@@ -2069,49 +2443,23 @@ button {
     align-items: center;
 }
 
-.hist-matrix.is-month .hist-days-scroll {
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    touch-action: pan-x pan-y;
-    scrollbar-width: none;
-}
-
-.hist-matrix.is-month .hist-days-scroll::-webkit-scrollbar {
-    display: none;
-}
-
-.hist-matrix.is-month .hist-days-inner {
-    width: max-content;
-    min-width: 100%;
-}
-
 .hist-matrix.is-month .hist-days-head,
 .hist-matrix.is-month .hist-dot-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(var(--m-days), minmax(0, 1fr));
     align-items: center;
-}
-
-.hist-matrix.is-month .hist-day-btn,
-.hist-matrix.is-month .hist-dot-slot {
-    flex: 0 0 var(--hist-m-col);
-    width: var(--hist-m-col);
-}
-
-.hist-matrix.is-month .hist-day-btn.is-wk-start,
-.hist-matrix.is-month .hist-dot-slot.is-wk-start {
-    margin-left: 0.36rem;
 }
 
 .hist-days-head {
     height: var(--hist-head-h);
+    margin-bottom: 4px;
 }
 
 .hist-day-btn {
     position: relative;
     height: var(--hist-head-h);
     width: 100%;
+    min-width: 0;
     border-radius: var(--radius-sm);
     display: inline-flex;
     flex-direction: column;
@@ -2121,6 +2469,21 @@ button {
     font-family: var(--font-mono);
     line-height: 1.05;
     transition: background var(--t-fast), transform var(--t-fast) var(--ease-spring);
+}
+
+/* Scala a due livelli (dispari in alto, pari in basso) nella vista Mese: tutti i 31 numeri leggibili senza sovrapposizioni */
+.hist-matrix.is-month .hist-day-btn {
+    border-radius: 3px;
+    overflow: visible;
+    padding: 1px 0 2px;
+}
+
+.hist-matrix.is-month .hist-day-btn.is-odd {
+    justify-content: flex-start;
+}
+
+.hist-matrix.is-month .hist-day-btn.is-even {
+    justify-content: flex-end;
 }
 
 .hist-day-wk {
@@ -2133,6 +2496,14 @@ button {
     font-size: 0.74rem;
     font-weight: 700;
     color: var(--text-primary);
+}
+
+.hist-matrix.is-month .hist-day-num {
+    font-size: clamp(7.5px, 2.05cqw, 9.2px);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--text-secondary);
+    white-space: nowrap;
 }
 
 .hist-day-btn:hover:not(:disabled) {
@@ -2155,10 +2526,35 @@ button {
 .hist-day-btn.is-today .hist-day-wk,
 .hist-day-btn.is-today .hist-day-num {
     color: var(--accent);
+    font-weight: 700;
+}
+
+/* In vista Mese evidenzia Oggi direttamente sul numero (nessuna barra verticale invadente) */
+.hist-matrix.is-month .hist-day-btn.is-today {
+    background: transparent;
+}
+
+.hist-matrix.is-month .hist-day-btn.is-today .hist-day-num {
+    background: var(--accent);
+    color: var(--accent-text);
+    padding: 1.5px 3.5px;
+    border-radius: 4px;
+    font-weight: 700;
 }
 
 .hist-day-btn.is-selected:not(.is-today) {
     box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.hist-matrix.is-month .hist-day-btn.is-selected:not(.is-today) {
+    box-shadow: none;
+}
+
+.hist-matrix.is-month .hist-day-btn.is-selected:not(.is-today) .hist-day-num {
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+    padding: 1px 3px;
+    border-radius: 4px;
+    color: var(--text-primary);
 }
 
 .hist-day-btn.is-future {
@@ -2169,7 +2565,7 @@ button {
 .hist-day-btn.has-note::after {
     content: "";
     position: absolute;
-    bottom: 3px;
+    bottom: 2px;
     left: 50%;
     transform: translateX(-50%);
     width: 6px;
@@ -2179,12 +2575,17 @@ button {
     opacity: 0.72;
 }
 
+.hist-matrix.is-month .hist-day-btn.has-note::after {
+    display: none;
+}
+
 .hist-dot-row {
     height: var(--hist-row-h);
 }
 
 .hist-dot-slot {
     height: 100%;
+    min-width: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2204,28 +2605,13 @@ button {
 .hist-dot.empty { background: var(--hist-dot-empty); }
 .hist-dot.is-future { background: var(--hist-dot-future); }
 
-.hist-scroll-rail {
-    position: relative;
-    height: 2px;
-    margin: 8px 0 0 var(--hist-name-w);
-    border-radius: var(--radius-pill);
-    background: var(--border-subtle);
-    overflow: hidden;
-}
-
-.hist-scroll-rail.is-hidden {
-    display: none;
-}
-
-.hist-scroll-thumb {
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 100%;
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    opacity: 0.55;
-    transform: translate3d(0, 0, 0);
+/* Solo se lo stage stesso è davvero largo (>= 36rem), allinea i numeri su una sola riga */
+@container stage (min-width: 36rem) {
+    .hist-matrix.is-month .hist-day-btn.is-odd,
+    .hist-matrix.is-month .hist-day-btn.is-even {
+        justify-content: center;
+        padding: 0;
+    }
 }
 
 /* Pallini di stato usati nel popover categorie dell'Habitat */
@@ -2314,6 +2700,8 @@ button {
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary { background: var(--accent); color: var(--accent-text); }
 .btn-secondary { background: var(--bg-subtle); border: 1px solid var(--border-subtle); color: var(--text-primary); }
+.btn-recessed { background: var(--bg-recessed); border: 1px solid var(--border-subtle); color: var(--text-primary); }
+.btn-recessed:hover { border-color: var(--border-strong); }
 .btn-danger { background: var(--sem-red-soft); border: 1px solid rgba(223, 85, 75, 0.36); color: var(--sem-red); }
 .btn-sm { padding: 7px 12px; font-size: 0.78rem; }
 .btn-block { width: 100%; }
@@ -2389,92 +2777,227 @@ button {
 .target-dot.yellow { background: var(--sem-yellow); }
 .target-dot.green { background: var(--sem-green); }
 
-.settings-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 14px;
-    margin-bottom: 14px;
-    box-shadow: var(--shadow-sm);
+/* ============================================================================
+   IMPOSTAZIONI FRAMELESS SULLA PARETE (ZERO CARD, DIVISORI INCASSATI, DRAG & ARCHIVIO)
+   ============================================================================ */
+.settings-section {
+    padding: 4px 0 2px;
 }
 
-.settings-card h3 {
-    margin: 0 0 12px;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
+.settings-section + .settings-section {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.settings-section-head {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.settings-kicker {
+    margin: 0 0 8px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.settings-section-head .settings-kicker {
+    margin-bottom: 0;
+}
+
+.settings-drag-hint {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    opacity: 0.85;
+}
+
+.cat-manage-list {
+    position: relative;
 }
 
 .cat-manage-item {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 0;
+    gap: 8px;
+    padding: 10px 2px;
     border-bottom: 1px solid var(--border-subtle);
+    user-select: none;
+    transition: transform 180ms var(--ease-spring), background 140ms var(--ease-smooth), box-shadow 140ms var(--ease-smooth);
 }
 
 .cat-manage-item:last-child { border-bottom: none; }
+
+.cat-manage-list.is-reordering .cat-manage-item {
+    will-change: transform;
+}
+
+.cat-manage-item.is-dragging {
+    z-index: 20;
+    transition: background 120ms, box-shadow 120ms;
+    background: var(--bg-elevated);
+    border-radius: var(--radius-sm);
+    border-bottom-color: transparent;
+    padding-inline: 8px;
+    margin-inline: -6px;
+    box-shadow: var(--shadow-md);
+}
+
+.cat-manage-item.is-archived {
+    opacity: 0.78;
+}
+
+.cat-drag-handle {
+    width: 28px;
+    height: 34px;
+    margin-left: -4px;
+    border-radius: var(--radius-xs);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: grab;
+    touch-action: none;
+    transition: color var(--t-fast), background var(--t-fast);
+}
+
+.cat-drag-handle:hover,
+.cat-drag-handle:focus-visible {
+    color: var(--text-primary);
+    background: var(--bg-subtle);
+    outline: none;
+}
+
+.cat-manage-item.is-dragging .cat-drag-handle {
+    cursor: grabbing;
+    color: var(--accent);
+}
+
 .cat-manage-info { flex: 1; min-width: 0; }
-.cat-manage-title { font-weight: 650; font-size: 0.9rem; }
+.cat-manage-title {
+    font-weight: 650;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .cat-manage-sub { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); }
-.cat-manage-actions { display: flex; align-items: center; gap: 4px; }
+.cat-manage-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
 .mini-icon-btn {
     width: 30px;
     height: 30px;
     border-radius: var(--radius-xs);
-    background: var(--bg-subtle);
+    background: var(--bg-recessed);
     border: 1px solid var(--border-subtle);
     color: var(--text-secondary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-size: 0.82rem;
+    transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast);
 }
 
 .mini-icon-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
 .mini-icon-btn.danger:hover { color: var(--sem-red); background: var(--sem-red-soft); border-color: rgba(223, 85, 75, 0.36); }
 
-.reminder-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 10px;
+/* Sezione discreta categorie archiviate */
+.archived-block {
+    margin-top: 10px;
 }
 
-.reminder-row .btn {
-    height: 41px;
-    flex-shrink: 0;
+.archived-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    transition: color var(--t-fast), border-color var(--t-fast);
 }
 
-.settings-hint {
-    font-size: 0.74rem;
-    color: var(--text-muted);
-    margin: 10px 0 0;
+.archived-toggle-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+.archived-chevron {
+    transition: transform 180ms var(--ease-spring);
+}
+
+.archived-toggle-btn.is-open .archived-chevron {
+    transform: rotate(180deg);
+}
+
+.archived-list {
+    margin-top: 6px;
+    padding-left: 8px;
+    border-left: 1.5px solid var(--border-subtle);
+}
+
+.restore-cat-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: var(--radius-xs);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+}
+
+.restore-cat-btn:hover,
+.restore-cat-btn:active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
 }
 
 .toggle-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     padding: 10px 0;
     border-bottom: 1px solid var(--border-subtle);
 }
 
 .toggle-row:last-child { border-bottom: none; }
+.toggle-title { font-weight: 650; font-size: 0.88rem; }
+.toggle-sub { font-size: 0.74rem; color: var(--text-muted); }
 
 .settings-account-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border-subtle);
+    padding: 6px 0 14px;
+}
+
+.settings-data-actions {
+    padding-top: 2px;
 }
 
 .settings-account-info {

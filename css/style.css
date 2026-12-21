@@ -1892,9 +1892,6 @@ button {
     z-index: 14;
     transform: translate3d(62cqw, 0, 0);
     --oneto-stride-ms: 420ms;
-    --dodge-ms: 1150ms;
-    --dodge-x: 0px;
-    --dodge-y: 0px;
     --dodge-sx: 1;
     --dodge-sy: 1;
     --dodge-rot: 0deg;
@@ -1914,13 +1911,11 @@ button {
     width: 100%;
     height: 100%;
     transform-origin: center bottom;
-    transform: translate3d(var(--dodge-x, 0px), var(--dodge-y, 0px), 0) scale(var(--dodge-sx, 1), var(--dodge-sy, 1));
-    transition: transform var(--dodge-ms, 1150ms) cubic-bezier(0.25, 0.85, 0.35, 1);
+    transform: scale(var(--dodge-sx, 1), var(--dodge-sy, 1));
+    transition: transform 520ms var(--ease-smooth);
 }
 
-.oneto-walker.is-dodging-crouch .oneto-dodge,
-.oneto-walker.is-dodging-edge .oneto-dodge,
-.oneto-walker.is-dodge-moving .oneto-dodge {
+.oneto-walker.is-dodging-crouch .oneto-dodge {
     will-change: transform;
 }
 
@@ -2015,12 +2010,9 @@ button {
 .oneto-leg-l { transform-origin: 71px 132px; }
 .oneto-leg-r { transform-origin: 113px 132px; }
 
-.oneto-walker.is-walking .oneto-body,
-.oneto-walker.is-dodge-moving .oneto-body { animation: onetoBob var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
-.oneto-walker.is-walking .oneto-leg-l,
-.oneto-walker.is-dodge-moving .oneto-leg-l { animation: onetoStepL var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
-.oneto-walker.is-walking .oneto-leg-r,
-.oneto-walker.is-dodge-moving .oneto-leg-r { animation: onetoStepR var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.oneto-walker.is-walking .oneto-body { animation: onetoBob var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.oneto-walker.is-walking .oneto-leg-l { animation: onetoStepL var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.oneto-walker.is-walking .oneto-leg-r { animation: onetoStepR var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
 
 @keyframes onetoBob {
     0%, 100% { transform: translateY(0px); }
@@ -2040,9 +2032,6 @@ button {
     .oneto-walker.is-walking .oneto-body,
     .oneto-walker.is-walking .oneto-leg-l,
     .oneto-walker.is-walking .oneto-leg-r,
-    .oneto-walker.is-dodge-moving .oneto-body,
-    .oneto-walker.is-dodge-moving .oneto-leg-l,
-    .oneto-walker.is-dodge-moving .oneto-leg-r,
     .sf-cell.is-caret::before,
     .chrono-sf-housing.is-running .chrono-sf-led,
     .chrono-sf-housing.is-running .chrono-sf-colon {

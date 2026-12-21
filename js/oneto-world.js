@@ -71,6 +71,34 @@ function getOnetoRestingWorldX(tabIdx) {
     return minX + Math.max(0, Math.min(1, ratio)) * (maxX - minX);
 }
 
+function getOnetoEdgeWorldX(tabIdx, side) {
+    const wf = Math.min(0.34, Math.max(0.14, onetoWorld.walkerW / Math.max(1, onetoWorld.stageW)));
+    // Affaccio generoso (~48% visibile: orecchio, occhio curioso e bordo del muso)
+    return side > 0
+        ? (tabIdx + 1.0 - wf * 0.48)
+        : (tabIdx - wf * 0.52);
+}
+
+function clearOnetoWalkPause() {
+    clearTimeout(onetoWorld.walkPauseTimer);
+    onetoWorld.walkPauseTimer = null;
+    onetoWorld.walkPauseX = null;
+    onetoWorld.walkPauseDone = false;
+    onetoWorld.isWalkPaused = false;
+}
+
+function planOnetoMidWalkPause(startX, targetX) {
+    clearOnetoWalkPause();
+    const dist = Math.abs(targetX - startX);
+    if (dist < 0.18 || prefersReducedMotion()) return;
+    // Su camminate medie o lunghe, spesso fa una sosta spontanea con saltello o guardata curiosa
+    const chance = dist >= 0.48 ? 0.72 : 0.45;
+    if (Math.random() < chance) {
+        onetoWorld.walkPauseX = startX + (targetX - startX) * randRange(0.32, 0.65);
+        onetoWorld.walkPauseDone = false;
+    }
+}
+
 function applyOnetoStrideTempo(speed) {
     if (!onetoWorld.walker) return;
     const ms = Math.round(Math.max(295, Math.min(485, 88 / Math.max(0.14, speed))));
@@ -101,6 +129,7 @@ function stopOnetoWalkTimers() {
     onetoWorld.startTimer = null;
     clearTimeout(onetoWorld.tapStrollTimer);
     onetoWorld.tapStrollTimer = null;
+    clearOnetoWalkPause();
 }
 
 // ============================================================================
@@ -155,93 +184,215 @@ function getCachedPaneObstacles(pane) {
     return snapshotPaneObstacles(pane);
 }
 
-function startOnetoDodgeStride(durationMs) {
-    const walker = onetoWorld.walker;
-    if (!walker || prefersReducedMotion() || durationMs < 200) return;
-    walker.style.setProperty('--oneto-stride-ms', '490ms');
-    walker.classList.add('is-dodge-moving');
-    clearTimeout(onetoWorld.dodgeMoveTimer);
-    onetoWorld.dodgeMoveTimer = setTimeout(() => {
-        onetoWorld.dodgeMoveTimer = null;
-        walker.classList.remove('is-dodge-moving');
-    }, Math.max(240, durationMs - 80));
-}
-
-function applyOnetoDodgeVisual(mode, side = 1, { durationMs = null } = {}) {
+function applyOnetoCrouch(active, side = 1) {
     const walker = onetoWorld.walker;
     const dodgeEl = onetoWorld.dodgeEl;
     if (!walker || !dodgeEl) return;
 
-    const prevMode = onetoWorld.dodgeMode;
-    const prevSide = onetoWorld.dodgeSide;
-    const crossingSides = prevMode === 'edge' && mode === 'edge' && prevSide !== side;
-    const moveMs = durationMs ?? (crossingSides ? 1480 : 1150);
+    const wasCrouch = walker.classList.contains('is-dodging-crouch');
+    walker.classList.toggle('is-dodging-crouch', active);
 
-    onetoWorld.dodgeMode = mode;
-    onetoWorld.dodgeSide = side;
-
-    dodgeEl.style.setProperty('--dodge-ms', `${moveMs}ms`);
-    walker.classList.toggle('is-dodging-crouch', mode === 'crouch');
-    walker.classList.toggle('is-dodging-edge', mode === 'edge');
-    walker.classList.toggle('dodge-left', mode !== 'none' && side < 0);
-    walker.classList.toggle('dodge-right', mode !== 'none' && side >= 0);
-
-    const w = onetoWorld.walkerW || 88;
-    const sw = onetoWorld.stageW || 390;
-
-    if (mode === 'none') {
-        dodgeEl.style.setProperty('--dodge-x', '0px');
-        dodgeEl.style.setProperty('--dodge-y', '0px');
-        dodgeEl.style.setProperty('--dodge-sx', '1');
-        dodgeEl.style.setProperty('--dodge-sy', '1');
-        walker.style.setProperty('--dodge-rot', '0deg');
-        if (prevMode === 'edge') {
-            startOnetoDodgeStride(moveMs);
-        }
-        if (prevMode !== 'none' && !onetoWorld.walking && !onetoWorld.isPeeking) {
-            triggerOnetoEarFlick(side < 0 ? 'left' : 'right');
-            setOnetoPose({ gazeX: 0, gazeY: 0, headRot: 0, headTy: 0, holdMs: 650 });
-        }
-        return;
-    }
-
-    if (mode === 'crouch') {
-        // Si accuccia sul posto sulle zampe senza mai sprofondare sotto il marciapiede (--dodge-y: 0px)
-        dodgeEl.style.setProperty('--dodge-x', '0px');
-        dodgeEl.style.setProperty('--dodge-y', '0px');
+    if (active) {
+        walker.classList.remove('is-dodging-edge', 'dodge-left', 'dodge-right');
+        // Si accuccia sul posto sulle zampe senza mai sprofondare sotto il marciapiede
         dodgeEl.style.setProperty('--dodge-sx', '1.04');
         dodgeEl.style.setProperty('--dodge-sy', '0.80');
         walker.style.setProperty('--dodge-rot', `${side * 2.6}deg`);
-        clearTimeout(onetoWorld.dodgeMoveTimer);
-        onetoWorld.dodgeMoveTimer = null;
-        walker.classList.remove('is-dodge-moving');
-        if (prevMode !== 'crouch') {
+        if (!wasCrouch) {
             triggerOnetoEarFlick(side < 0 ? 'right' : 'left');
             setOnetoPose({ gazeX: -side * 1.1, gazeY: -1.6, headRot: side * 3.0, headTy: 5.5, holdMs: 0 });
         }
+    } else {
+        dodgeEl.style.setProperty('--dodge-sx', '1');
+        dodgeEl.style.setProperty('--dodge-sy', '1');
+        walker.style.setProperty('--dodge-rot', '0deg');
+        if (wasCrouch && !onetoWorld.walking && !onetoWorld.isPeeking) {
+            triggerOnetoEarFlick(side < 0 ? 'left' : 'right');
+            setOnetoPose({ gazeX: 0, gazeY: 0, headRot: 0, headTy: 0, holdMs: 650 });
+        }
+    }
+}
+
+function settleOnetoAtEdgePeek(side = 1) {
+    const walker = onetoWorld.walker;
+    if (!walker) return;
+    applyOnetoCrouch(false, side);
+    onetoWorld.dodgeMode = 'edge';
+    onetoWorld.dodgeSide = side;
+    walker.classList.remove('lean-left', 'lean-right', 'dodge-left', 'dodge-right');
+    walker.classList.add('is-dodging-edge', side < 0 ? 'dodge-left' : 'dodge-right');
+    triggerOnetoEarFlick(side > 0 ? 'left' : 'right');
+    setOnetoPose({ gazeX: -side * 2.2, gazeY: -0.45, headRot: -side * 4.8, headTy: 0, holdMs: 0 });
+}
+
+function clearOnetoEdgePeekVisual() {
+    onetoWorld.walker?.classList.remove('is-dodging-edge', 'dodge-left', 'dodge-right');
+}
+
+function walkOnetoToDodgeEdge(tabIdx, side, { allowMidPause = true } = {}) {
+    if (!onetoWorld.mounted || !onetoWorld.walker) return;
+
+    applyOnetoCrouch(false, side);
+    clearOnetoEdgePeekVisual();
+    onetoWorld.dodgeMode = 'edge';
+    onetoWorld.dodgeSide = side;
+
+    const targetX = getOnetoEdgeWorldX(tabIdx, side);
+    const dist = Math.abs(targetX - onetoWorld.x);
+
+    if (dist < 0.015 || prefersReducedMotion()) {
+        stopOnetoWalkTimers();
+        clearOnetoPeekState();
+        onetoWorld.dodgeGoal = null;
+        onetoWorld.walking = false;
+        onetoWorld.isTravel = false;
+        onetoWorld.dir = 0;
+        onetoWorld.x = targetX;
+        onetoWorld.targetX = targetX;
+        syncOnetoScreenPosition();
+        settleOnetoAtEdgePeek(side);
         return;
     }
 
-    // mode === 'edge': si sposta con calma fino al bordo laterale restando sul piano del marciapiede (dy = 0),
-    // affacciato generosamente (~48% visibile: orecchio, occhio curioso e bordo del muso)!
-    const tabIdx = Math.max(0, TAB_ORDER.indexOf(appState.activeTab));
-    const relX = onetoWorld.x - tabIdx;
-    const baseLeftPx = relX * sw;
-    const targetLeftPx = side > 0
-        ? (sw - w * 0.48)
-        : (-w * 0.52);
-    const dx = Math.round(targetLeftPx - baseLeftPx);
-    dodgeEl.style.setProperty('--dodge-x', `${dx}px`);
-    dodgeEl.style.setProperty('--dodge-y', '0px');
-    dodgeEl.style.setProperty('--dodge-sx', '1');
-    dodgeEl.style.setProperty('--dodge-sy', '1');
-    walker.style.setProperty('--dodge-rot', '0deg');
+    stopOnetoWalkTimers();
+    clearOnetoPeekState();
+    onetoWorld.dodgeGoal = 'edge';
+    onetoWorld.targetTab = tabIdx;
+    onetoWorld.targetX = targetX;
+    onetoWorld.dir = targetX >= onetoWorld.x ? 1 : -1;
+    onetoWorld.isTravel = false;
 
-    if (prevMode !== 'edge' || prevSide !== side) {
-        startOnetoDodgeStride(moveMs);
-        triggerOnetoEarFlick(side > 0 ? 'left' : 'right');
-        setOnetoPose({ gazeX: -side * 2.2, gazeY: -0.45, headRot: -side * 4.8, headTy: 0, holdMs: 0 });
+    // Camminata standard lenta e rilassata (mai scivolata!)
+    const speed = randRange(ONETO_LOCAL_SPEED * 0.80, ONETO_LOCAL_SPEED * 1.04);
+    onetoWorld.visibleSpeed = speed;
+    applyOnetoStrideTempo(speed);
+
+    if (allowMidPause) {
+        planOnetoMidWalkPause(onetoWorld.x, targetX);
     }
+
+    onetoWorld.walking = true;
+    onetoWorld.lastTs = performance.now();
+    syncOnetoScreenPosition();
+    ensureOnetoWalkDriver();
+}
+
+function walkOnetoBackFromEdge(tabIdx) {
+    if (!onetoWorld.mounted || !onetoWorld.walker) return;
+
+    const pane = getScrollablePaneForTab(TAB_ORDER[tabIdx]);
+    const cached = pane ? getCachedPaneObstacles(pane) : null;
+    const { minX, maxX } = getOnetoTabBounds(tabIdx);
+
+    // Sceglie una posizione libera sul marciapiede per il rientro
+    let targetX = getOnetoRestingWorldX(tabIdx);
+    if (cached && cached.boxes.length > 0) {
+        const curHit = measureOnetoOverlapAtWorldX(pane, cached, targetX, tabIdx);
+        if (curHit.hitInteractive || curHit.maxOverlap > 0) {
+            let foundClear = null;
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const candidateRatio = pickFreshSpotRatio(onetoWorld.spotRatioByTab[tabIdx] ?? 0.5, 0.22);
+                const candidateX = minX + candidateRatio * (maxX - minX);
+                const hit = measureOnetoOverlapAtWorldX(pane, cached, candidateX, tabIdx);
+                if (!hit.hitInteractive && hit.maxOverlap === 0) {
+                    onetoWorld.spotRatioByTab[tabIdx] = candidateRatio;
+                    foundClear = candidateX;
+                    break;
+                }
+            }
+            if (foundClear === null) return; // Tutto occupato: resta affacciato al lato
+            targetX = foundClear;
+        }
+    }
+
+    clearOnetoEdgePeekVisual();
+    applyOnetoCrouch(false);
+    onetoWorld.dodgeMode = 'none';
+    onetoWorld.manualEdgeLock = false;
+
+    const dist = Math.abs(targetX - onetoWorld.x);
+    if (dist < 0.015 || prefersReducedMotion()) {
+        stopOnetoWalkTimers();
+        onetoWorld.dodgeGoal = null;
+        onetoWorld.walking = false;
+        onetoWorld.isTravel = false;
+        onetoWorld.dir = 0;
+        onetoWorld.x = targetX;
+        onetoWorld.targetX = targetX;
+        syncOnetoScreenPosition();
+        setOnetoPose({ gazeX: 0, gazeY: 0, headRot: 0, headTy: 0, holdMs: 500 });
+        return;
+    }
+
+    stopOnetoWalkTimers();
+    clearOnetoPeekState();
+    onetoWorld.dodgeGoal = 'reenter';
+    onetoWorld.targetTab = tabIdx;
+    onetoWorld.targetX = targetX;
+    onetoWorld.dir = targetX >= onetoWorld.x ? 1 : -1;
+    onetoWorld.isTravel = false;
+
+    const speed = randRange(ONETO_LOCAL_SPEED * 0.80, ONETO_LOCAL_SPEED * 1.04);
+    onetoWorld.visibleSpeed = speed;
+    applyOnetoStrideTempo(speed);
+    planOnetoMidWalkPause(onetoWorld.x, targetX);
+
+    onetoWorld.walking = true;
+    onetoWorld.lastTs = performance.now();
+    syncOnetoScreenPosition();
+    ensureOnetoWalkDriver();
+}
+
+function startOnetoMidWalkPause() {
+    if (!onetoWorld.mounted || !onetoWorld.walker) return;
+    if (onetoWorld.walkRafId) {
+        cancelAnimationFrame(onetoWorld.walkRafId);
+        onetoWorld.walkRafId = null;
+    }
+    onetoWorld.x = onetoWorld.walkPauseX;
+    onetoWorld.walking = false;
+    onetoWorld.isWalkPaused = true;
+    onetoWorld.walkPauseDone = true;
+    onetoWorld.lastTs = 0;
+    syncOnetoScreenPosition();
+
+    const roll = Math.random();
+    let pauseMs;
+    if (roll < 0.55) {
+        // Breve sosta + saltello giocoso + riparte!
+        triggerOnetoSingleHop();
+        triggerOnetoEarFlick('both');
+        onetoWorld.walker.classList.add('is-happy');
+        clearTimeout(onetoWorld.happyTimer);
+        onetoWorld.happyTimer = setTimeout(() => onetoWorld.walker?.classList.remove('is-happy'), 720);
+        setOnetoPose({ gazeX: 0, gazeY: -0.9, headRot: randRange(-3.0, 3.0), headTy: 0, holdMs: 650 });
+        pauseMs = Math.round(randRange(540, 860));
+    } else if (roll < 0.80) {
+        // Sosta curiosa con battito di palpebre e piccolo saltello prima di ripartire
+        triggerOnetoBlink(true);
+        triggerOnetoEarFlick(onetoWorld.dir > 0 ? 'right' : 'left');
+        setOnetoPose({ gazeX: onetoWorld.dir * 1.6, gazeY: -1.1, headRot: onetoWorld.dir * 3.2, headTy: 0, holdMs: 750 });
+        setTimeout(() => {
+            if (onetoWorld.isWalkPaused && onetoWorld.mounted) triggerOnetoSingleHop();
+        }, 280);
+        pauseMs = Math.round(randRange(760, 1080));
+    } else {
+        // Pausa tranquilla guardandosi intorno
+        triggerOnetoEarFlick('both');
+        setOnetoPose({ gazeX: -onetoWorld.dir * 1.8, gazeY: -0.4, headRot: -onetoWorld.dir * 2.5, headTy: 0, holdMs: 650 });
+        pauseMs = Math.round(randRange(620, 960));
+    }
+
+    clearTimeout(onetoWorld.walkPauseTimer);
+    onetoWorld.walkPauseTimer = setTimeout(() => {
+        onetoWorld.walkPauseTimer = null;
+        if (!onetoWorld.mounted || !onetoWorld.isWalkPaused) return;
+        onetoWorld.isWalkPaused = false;
+        onetoWorld.walking = true;
+        onetoWorld.lastTs = performance.now();
+        syncOnetoScreenPosition();
+        ensureOnetoWalkDriver();
+    }, pauseMs);
 }
 
 function measureOnetoOverlapAtWorldX(pane, cached, worldX, tabIdx, extraPad = 0) {
@@ -286,7 +437,12 @@ function evaluateOnetoScrollCollision({ allowReenter = true, immediateReenter = 
         clearTimeout(onetoWorld.dodgeReenterTimer);
         onetoWorld.dodgeReenterTimer = null;
         onetoWorld.manualEdgeLock = false;
-        if (onetoWorld.dodgeMode !== 'none') applyOnetoDodgeVisual('none');
+        onetoWorld.dodgeGoal = null;
+        if (onetoWorld.dodgeMode !== 'none') {
+            onetoWorld.dodgeMode = 'none';
+            clearOnetoEdgePeekVisual();
+            applyOnetoCrouch(false);
+        }
         return;
     }
 
@@ -294,9 +450,10 @@ function evaluateOnetoScrollCollision({ allowReenter = true, immediateReenter = 
     const pane = getScrollablePaneForTab(tab);
     if (!pane) return;
 
-    // Se Oneto è ancora in un'altra stanza (offscreen durante il viaggio) o sta sbirciando, non intervenire
+    // Se Oneto è ancora in un'altra stanza (offscreen) o sta sbirciando o camminando verso il bordo, non interrompere
     if (onetoWorld.isOffscreen && onetoWorld.dodgeMode === 'none') return;
     if (onetoWorld.isPeeking) return;
+    if (onetoWorld.dodgeGoal === 'edge' && (onetoWorld.walking || onetoWorld.isWalkPaused)) return;
 
     // Se l'utente ha toccato Oneto per spostarlo a un lato, resta lì con calma finché non si scorre altrove
     if (onetoWorld.manualEdgeLock && onetoWorld.dodgeMode === 'edge') {
@@ -306,14 +463,27 @@ function evaluateOnetoScrollCollision({ allowReenter = true, immediateReenter = 
     const cached = getCachedPaneObstacles(pane);
     if (!cached || cached.boxes.length === 0) {
         if (allowReenter && !onetoWorld.isUserScrolling && onetoWorld.dodgeMode !== 'none') {
-            applyOnetoDodgeVisual('none');
+            if (onetoWorld.dodgeMode === 'crouch') {
+                onetoWorld.dodgeMode = 'none';
+                applyOnetoCrouch(false);
+            } else {
+                walkOnetoBackFromEdge(tabIdx);
+            }
         }
         return;
     }
 
-    const hit = measureOnetoOverlapAtWorldX(pane, cached, onetoWorld.x, tabIdx);
+    // Valuta la collisione sulla posizione normale di Oneto (o dove si trova adesso se non è al bordo)
+    const evalX = onetoWorld.dodgeMode === 'edge'
+        ? getOnetoRestingWorldX(tabIdx)
+        : onetoWorld.x;
+    const hit = measureOnetoOverlapAtWorldX(pane, cached, evalX, tabIdx);
     if (!hit.inView) {
-        if (onetoWorld.dodgeMode !== 'none') applyOnetoDodgeVisual('none');
+        if (onetoWorld.dodgeMode !== 'none') {
+            onetoWorld.dodgeMode = 'none';
+            clearOnetoEdgePeekVisual();
+            applyOnetoCrouch(false);
+        }
         return;
     }
 
@@ -321,44 +491,50 @@ function evaluateOnetoScrollCollision({ allowReenter = true, immediateReenter = 
         clearTimeout(onetoWorld.dodgeReenterTimer);
         onetoWorld.dodgeReenterTimer = null;
 
-        // Se stava facendo una passeggiata locale, cede il passo con calma
-        if (onetoWorld.walking && !onetoWorld.isTravel) {
-            stopOnetoWalkTimers();
-            onetoWorld.walking = false;
-            onetoWorld.dir = 0;
-            syncOnetoScreenPosition();
-        }
-
-        // Se è già affacciato su un lato, resta fermo su quel lato senza rimbalzare
+        // Se è già affacciato (o in cammino) verso un lato, non riavviare né cambiare lato
         if (onetoWorld.dodgeMode === 'edge') {
-            applyOnetoDodgeVisual('edge', onetoWorld.dodgeSide);
             return;
         }
 
-        // Se copre un controllo interattivo o gran parte del contenuto, si sposta sempre con calma al lato;
-        // su sovrapposizioni leggere di solo testo, per lo più va al lato e ogni tanto (~28%) si accuccia sul posto.
+        // Su controlli interattivi o sovrapposizione marcata: si avvia sempre con la sua camminata standard al lato
         if (hit.hitInteractive || hit.maxOverlap >= hit.bodyH * 0.55) {
-            applyOnetoDodgeVisual('edge', hit.nearestSide);
+            walkOnetoToDodgeEdge(tabIdx, hit.nearestSide, { allowMidPause: true });
             return;
         }
 
+        // Se è già accucciato, resta accucciato finché non cambia qualcosa
         if (onetoWorld.dodgeMode === 'crouch') {
-            applyOnetoDodgeVisual('crouch', onetoWorld.dodgeSide);
             return;
         }
 
-        const shouldCrouchOccasionally = Math.random() < 0.28;
-        applyOnetoDodgeVisual(shouldCrouchOccasionally ? 'crouch' : 'edge', hit.nearestSide);
+        // Su sovrapposizione leggera di solo testo: di norma cammina con calma al lato, ogni tanto (~28%) si accuccia
+        if (Math.random() < 0.28) {
+            if (onetoWorld.walking && !onetoWorld.isTravel) {
+                stopOnetoWalkTimers();
+                onetoWorld.walking = false;
+                onetoWorld.dir = 0;
+                syncOnetoScreenPosition();
+            }
+            onetoWorld.dodgeMode = 'crouch';
+            onetoWorld.dodgeSide = hit.nearestSide;
+            applyOnetoCrouch(true, hit.nearestSide);
+        } else {
+            walkOnetoToDodgeEdge(tabIdx, hit.nearestSide, { allowMidPause: true });
+        }
         return;
     }
 
-    // Spazio libero! Durante lo scroll attivo mantiene la posizione (zero sfarfallio);
-    // quando lo scroll è fermo rientra lentamente sul marciapiede.
+    // Spazio libero! A scroll fermo, rientra con calma (rialzandosi o camminando piano dal bordo)
     if (allowReenter && !onetoWorld.isUserScrolling && onetoWorld.dodgeMode !== 'none') {
         if (immediateReenter || prefersReducedMotion()) {
             clearTimeout(onetoWorld.dodgeReenterTimer);
             onetoWorld.dodgeReenterTimer = null;
-            applyOnetoDodgeVisual('none', hit.nearestSide);
+            if (onetoWorld.dodgeMode === 'crouch') {
+                onetoWorld.dodgeMode = 'none';
+                applyOnetoCrouch(false, hit.nearestSide);
+            } else {
+                walkOnetoBackFromEdge(tabIdx);
+            }
             return;
         }
         if (!onetoWorld.dodgeReenterTimer) {
@@ -441,10 +617,14 @@ export function syncOnetoWorldMetrics() {
         if (ww > 0) onetoWorld.walkerW = ww;
     }
 
-    if (!onetoWorld.walking && !onetoWorld.startTimer && !onetoWorld.isPeeking) {
-        const resting = getOnetoRestingWorldX(onetoWorld.targetTab);
+    if (!onetoWorld.walking && !onetoWorld.startTimer && !onetoWorld.isPeeking && !onetoWorld.isWalkPaused) {
+        const resting = onetoWorld.dodgeMode === 'edge'
+            ? getOnetoEdgeWorldX(onetoWorld.targetTab, onetoWorld.dodgeSide)
+            : getOnetoRestingWorldX(onetoWorld.targetTab);
         onetoWorld.x = resting;
         onetoWorld.targetX = resting;
+    } else if (onetoWorld.dodgeGoal === 'edge') {
+        onetoWorld.targetX = getOnetoEdgeWorldX(onetoWorld.targetTab, onetoWorld.dodgeSide);
     } else {
         onetoWorld.targetX = getOnetoRestingWorldX(onetoWorld.targetTab);
     }
@@ -462,10 +642,8 @@ export function teardownOnetoWorld() {
     }
     clearTimeout(onetoWorld.scrollIdleTimer);
     clearTimeout(onetoWorld.dodgeReenterTimer);
-    clearTimeout(onetoWorld.dodgeMoveTimer);
     onetoWorld.scrollIdleTimer = null;
     onetoWorld.dodgeReenterTimer = null;
-    onetoWorld.dodgeMoveTimer = null;
     for (const fn of onetoWorld.scrollCleanupFns) {
         try { fn(); } catch (_) {}
     }
@@ -473,6 +651,7 @@ export function teardownOnetoWorld() {
     onetoWorld.obstacleCache = new WeakMap();
     onetoWorld.dodgeMode = 'none';
     onetoWorld.dodgeSide = 1;
+    onetoWorld.dodgeGoal = null;
     onetoWorld.manualEdgeLock = false;
     onetoWorld.isUserScrolling = false;
     onetoWorld.chronoButtonActive = false;
@@ -520,8 +699,10 @@ function handleOnetoTap() {
         return;
     }
 
-    // 2. Se è già affacciato a un lato in Storico/Impostazioni, toccandolo attraversa con calma verso il lato opposto!
-    if (onetoWorld.dodgeMode === 'edge') {
+    // 2. Se è già affacciato (o diretto) a un lato in Storico/Impostazioni, toccandolo cammina lentamente al lato opposto!
+    const inScrollableTab = appState.activeTab === 'history' || appState.activeTab === 'settings';
+    if (inScrollableTab && onetoWorld.dodgeMode === 'edge') {
+        const tabIdx = TAB_ORDER.indexOf(appState.activeTab);
         const walker = onetoWorld.walker;
         const nextSide = onetoWorld.dodgeSide > 0 ? -1 : 1;
         onetoWorld.manualEdgeLock = true;
@@ -532,12 +713,11 @@ function handleOnetoTap() {
         playFeedback('tap');
         clearTimeout(onetoWorld.happyTimer);
         onetoWorld.happyTimer = setTimeout(() => walker.classList.remove('is-happy'), 1100);
-        applyOnetoDodgeVisual('edge', nextSide, { durationMs: 1480 });
+        walkOnetoToDodgeEdge(tabIdx, nextSide, { allowMidPause: true });
         return;
     }
 
-    // 3. In Storico/Impostazioni, se è accucciato o ancora sopra/vicino a un menù, toccandolo si sposta con calma al lato!
-    const inScrollableTab = appState.activeTab === 'history' || appState.activeTab === 'settings';
+    // 3. In Storico/Impostazioni, se è accucciato o ancora sopra/vicino a un menù, toccandolo cammina lentamente al lato!
     if (inScrollableTab) {
         const tabIdx = TAB_ORDER.indexOf(appState.activeTab);
         const pane = getScrollablePaneForTab(appState.activeTab);
@@ -547,12 +727,6 @@ function handleOnetoTap() {
 
         if (coveringMenu) {
             const walker = onetoWorld.walker;
-            if (onetoWorld.walking && !onetoWorld.isTravel) {
-                stopOnetoWalkTimers();
-                onetoWorld.walking = false;
-                onetoWorld.dir = 0;
-                syncOnetoScreenPosition();
-            }
             const side = hit ? hit.nearestSide : (onetoWorld.dodgeSide || 1);
             onetoWorld.manualEdgeLock = true;
             onetoWorld.lastTapKind = 'tap-to-edge';
@@ -561,9 +735,29 @@ function handleOnetoTap() {
             playFeedback('tap');
             clearTimeout(onetoWorld.happyTimer);
             onetoWorld.happyTimer = setTimeout(() => walker.classList.remove('is-happy'), 1050);
-            applyOnetoDodgeVisual('edge', side, { durationMs: 1180 });
+            walkOnetoToDodgeEdge(tabIdx, side, { allowMidPause: true });
             return;
         }
+    }
+
+    // 4. Se lo tocchi durante una sosta a metà camminata, fa un saltello felice e riparte!
+    if (onetoWorld.isWalkPaused) {
+        const walker = onetoWorld.walker;
+        clearTimeout(onetoWorld.walkPauseTimer);
+        onetoWorld.walkPauseTimer = null;
+        onetoWorld.isWalkPaused = false;
+        walker.classList.add('is-happy');
+        onetoWorld.lastTapKind = 'walk-hop';
+        triggerOnetoSingleHop();
+        triggerOnetoEarFlick('both');
+        playFeedback('happy');
+        clearTimeout(onetoWorld.happyTimer);
+        onetoWorld.happyTimer = setTimeout(() => walker.classList.remove('is-happy'), 950);
+        onetoWorld.walking = true;
+        onetoWorld.lastTs = performance.now();
+        syncOnetoScreenPosition();
+        ensureOnetoWalkDriver();
+        return;
     }
 
     // 4. Se lo tocchi mentre sta camminando, reagisce felice in movimento senza interrompere il passo!
@@ -664,8 +858,10 @@ export function mountOnetoWorld(initialTabIdx = 0) {
     onetoWorld.visibleWalkDir = 0;
     onetoWorld.dodgeMode = 'none';
     onetoWorld.dodgeSide = 1;
+    onetoWorld.dodgeGoal = null;
     onetoWorld.manualEdgeLock = false;
     onetoWorld.isUserScrolling = false;
+    clearOnetoWalkPause();
     onetoWorld.chronoButtonActive = false;
     onetoWorld.pendingAction = null;
     onetoWorld.obstacleCache = new WeakMap();
@@ -787,6 +983,20 @@ export function advanceOnetoWorld(now) {
         const distToPeek = (onetoWorld.peekX - onetoWorld.x) * moveDir;
         if (distToPeek >= -0.02 && step >= Math.max(0, distToPeek)) {
             startOnetoEdgePeek();
+            return;
+        }
+    }
+
+    // Se prevista una sosta spontanea a metà camminata (con saltello o guardata), si ferma un attimo e poi riparte!
+    if (
+        onetoWorld.walkPauseX !== null &&
+        !onetoWorld.walkPauseDone &&
+        !onetoWorld.isOffscreen &&
+        !onetoWorld.pendingAction
+    ) {
+        const distToPause = (onetoWorld.walkPauseX - onetoWorld.x) * moveDir;
+        if (distToPause >= -0.02 && step >= Math.max(0, distToPause)) {
+            startOnetoMidWalkPause();
             return;
         }
     }
@@ -1111,7 +1321,9 @@ function completeOnetoWalk() {
     const wasTravel = onetoWorld.isTravel;
     const arrivedVisible = !onetoWorld.isOffscreen;
     const pendingAction = onetoWorld.pendingAction;
+    const finishedDodgeGoal = onetoWorld.dodgeGoal;
     onetoWorld.pendingAction = null;
+    onetoWorld.dodgeGoal = null;
 
     stopOnetoWalkTimers();
     clearOnetoPeekState();
@@ -1128,6 +1340,23 @@ function completeOnetoWalk() {
         return;
     }
 
+    // Arrivato con calma al bordo laterale: si affaccia curioso verso lo schermo!
+    if (finishedDodgeGoal === 'edge') {
+        settleOnetoAtEdgePeek(onetoWorld.dodgeSide);
+        scheduleOnetoSpontaneousAction();
+        // Se durante la camminata lo spazio era già tornato libero, dopo un breve affaccio rientra con calma
+        if (!onetoWorld.manualEdgeLock && !onetoWorld.isUserScrolling) {
+            clearTimeout(onetoWorld.dodgeReenterTimer);
+            onetoWorld.dodgeReenterTimer = setTimeout(() => {
+                onetoWorld.dodgeReenterTimer = null;
+                if (onetoWorld.mounted && !onetoWorld.manualEdgeLock && !onetoWorld.isUserScrolling) {
+                    scheduleOnetoScrollCheck({ fromScroll: false });
+                }
+            }, 650);
+        }
+        return;
+    }
+
     // Verifica subito se nella nuova posizione di arrivo copre pulsanti o testo
     evaluateOnetoScrollCollision({ allowReenter: true });
 
@@ -1135,7 +1364,7 @@ function completeOnetoWalk() {
         triggerOnetoHappyArrival();
     } else if (onetoWorld.walker && onetoWorld.dodgeMode === 'none') {
         onetoWorld.walker.classList.remove('is-happy');
-        setOnetoPose({ gazeX: 0, gazeY: 0, headRot: 0, holdMs: 0 });
+        setOnetoPose({ gazeX: 0, gazeY: 0, headRot: 0, headTy: 0, holdMs: 0 });
     }
     scheduleOnetoSpontaneousAction();
 }
@@ -1155,15 +1384,16 @@ export function scheduleOnetoTabFollow(tabIdx) {
     // Resetta eventuali stati di schivata della schermata precedente e pianifica il controllo sulla nuova
     clearTimeout(onetoWorld.dodgeReenterTimer);
     clearTimeout(onetoWorld.scrollIdleTimer);
-    clearTimeout(onetoWorld.dodgeMoveTimer);
     onetoWorld.dodgeReenterTimer = null;
     onetoWorld.scrollIdleTimer = null;
-    onetoWorld.dodgeMoveTimer = null;
+    onetoWorld.dodgeGoal = null;
     onetoWorld.manualEdgeLock = false;
     onetoWorld.isUserScrolling = false;
-    onetoWorld.walker?.classList.remove('is-dodge-moving');
+    clearOnetoWalkPause();
     if (onetoWorld.dodgeMode !== 'none') {
-        applyOnetoDodgeVisual('none', 1, { durationMs: 650 });
+        onetoWorld.dodgeMode = 'none';
+        clearOnetoEdgePeekVisual();
+        applyOnetoCrouch(false);
     }
 
     const now = performance.now();
@@ -1385,6 +1615,7 @@ export function scheduleOnetoSpontaneousAction() {
         if (
             onetoWorld.walking ||
             onetoWorld.isPeeking ||
+            onetoWorld.isWalkPaused ||
             onetoWorld.startTimer ||
             onetoWorld.isOffscreen ||
             shellRuntime.isGliding ||

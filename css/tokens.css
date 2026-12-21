@@ -6,8 +6,8 @@
    ============================================================================ */
 
 :root {
-    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --font-sans: "Barlow", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
     /* Geometrie architettoniche proporzionali */
     --radius-xs: 0.375rem;
@@ -21,6 +21,7 @@
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --nav-height: clamp(2.85rem, 7.2dvh, 3.8rem);
+    --dock-height: calc(var(--nav-height) + var(--safe-bottom) * 0.62);
     --sidewalk-ledge-h: clamp(1.15rem, 3.2dvh, 1.85rem);
 
     /* Curve di animazione fluide e naturali */

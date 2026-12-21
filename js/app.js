@@ -35,7 +35,7 @@ import {
     renderOnetoSVG,
     renderSemaphorePedestalSVG,
     renderWallTechMarksSVG
-} from './mascot.js?v=24';
+} from './mascot.js?v=29';
 import { createSplitFlapController } from './splitflap.js?v=23';
 import { renderQuantitativeChart } from './charts.js?v=20';
 
@@ -157,6 +157,7 @@ const habitatRuntime = {
     splitflap: null,
     chamberW: 390,
     chamberH: 560,
+    dialH: 200,
     stageW: 390,
     stageH: 720,
     lastMonthLabel: '',
@@ -364,7 +365,7 @@ function applyTheme(theme) {
     const isLight = t === 'light';
     document.documentElement.setAttribute('data-theme', t);
     const meta = document.getElementById('meta-theme-color');
-    if (meta) meta.setAttribute('content', isLight ? '#EEE6DC' : '#201C19');
+    if (meta) meta.setAttribute('content', isLight ? '#F2EBE0' : '#25211D');
     try { localStorage.setItem('oneto_theme', t); } catch (_) {}
 
     const techLayer = document.getElementById('hab-tech-layer');
@@ -1196,6 +1197,7 @@ function renderApp() {
     rootEl.innerHTML = `
         <div class="app-device-frame">
             <div class="app-stage-shell" id="app-stage-shell">
+                <div class="ios-status-cap" aria-hidden="true"></div>
                 <!-- 1. Parete modulare continua in cemento caldo (scorre saldata al pavimento) -->
                 <div class="app-wall-backdrop" aria-hidden="true">
                     <div class="wall-v-seams" id="wall-v-seams">
@@ -1626,6 +1628,10 @@ function syncHabitatMetrics() {
         if (cw > 0) habitatRuntime.chamberW = cw;
         if (ch > 0) habitatRuntime.chamberH = ch;
     }
+    if (refs?.catWheelDial) {
+        const dh = refs.catWheelDial.clientHeight;
+        if (dh > 0) habitatRuntime.dialH = dh;
+    }
     if (habitatRuntime.stageEl) {
         const sw = habitatRuntime.stageEl.clientWidth;
         const sh = habitatRuntime.stageEl.clientHeight;
@@ -1656,7 +1662,7 @@ function syncOnetoWorldMetrics() {
 
     // Mantiene la dimensione di Oneto identica alle proporzioni esatte della camera Habitat
     if (habitatRuntime.chamberW > 0 && habitatRuntime.chamberH > 0 && onetoWorld.layerEl) {
-        const exactSize = Math.min(habitatRuntime.chamberW * 0.268, habitatRuntime.chamberH * 0.222);
+        const exactSize = Math.min(habitatRuntime.chamberW * 0.225, habitatRuntime.chamberH * 0.192);
         if (exactSize > 24) {
             onetoWorld.layerEl.style.setProperty('--oneto-world-size', `${exactSize.toFixed(2)}px`);
             onetoWorld.walkerW = exactSize;
@@ -1689,10 +1695,10 @@ function pickFreshSpotRatio(prevRatio, minDelta = 0.24) {
 }
 
 function getOnetoTabBounds(tabIdx) {
-    const wf = Math.min(0.36, Math.max(0.14, onetoWorld.walkerW / Math.max(1, onetoWorld.stageW)));
+    const wf = Math.min(0.34, Math.max(0.14, onetoWorld.walkerW / Math.max(1, onetoWorld.stageW)));
     if (tabIdx === 0) {
-        const minX = 0.44;
-        const maxX = Math.max(minX + 0.04, 0.95 - wf);
+        const minX = 0.43;
+        const maxX = Math.max(minX + 0.04, 0.94 - wf);
         return { minX, maxX, wf };
     }
     const minX = tabIdx + 0.06;
@@ -2476,9 +2482,14 @@ function getCategoryWheelMetrics() {
     const chW = habitatRuntime.chamberW || 390;
     const chH = habitatRuntime.chamberH || 560;
     const isShort = (chW / Math.max(1, chH)) > 1.15;
-    const radius = Math.min(chW * 0.56, chH * 0.42);
-    const slotSpan = Math.max(44, Math.min(84, chH * 0.135));
-    return { chW, chH, isShort, radius, slotSpan };
+    const dialH = habitatRuntime.dialH || (isShort ? Math.max(76, chH * 0.48) : Math.max(132, Math.min(224, chH * 0.39)));
+    const radius = isShort ? Math.max(52, dialH * 0.64) : Math.max(82, dialH * 0.64);
+    const perspective = radius * 1.95;
+    const stepDeg = isShort ? 48 : 40;
+    const maxAngleDeg = isShort ? 72 : 76;
+    const stepRad = (stepDeg * Math.PI) / 180;
+    const slotSpan = Math.max(44, Math.min(76, radius * stepRad * 0.88));
+    return { chW, chH, dialH, isShort, radius, perspective, stepDeg, maxAngleDeg, slotSpan };
 }
 
 function setWheelSpinning(active) {
@@ -2489,26 +2500,31 @@ function setWheelSpinning(active) {
 }
 
 /**
- * Posiziona ogni categoria lungo l'arco di una ruota circolare invisibile sulla destra:
- * - Categoria attiva: al centro, orizzontale (0°), nitida e piena.
- * - Categorie sopra e sotto: più piccole, trasparenti, rientranti lungo l'arco e inclinate verso il mozzo invisibile.
+ * Selettore cilindrico 3D verticale (asse orizzontale X):
+ * - Categoria attiva: frontale a 0° (z = 0), massima nitidezza e pieno contrasto.
+ * - Categorie sopra/sotto: ruotano realmente sulla superficie del cilindro di raggio R
+ *   con prospettiva 3D (rotateX + translateZ), riducendo progressivamente dimensione, contrasto e opacità
+ *   fino a scomparire naturalmente oltre l'orizzonte (±86°) all'interno della finestra delimitata.
  */
 function renderCategoryWheelFrame() {
     const items = habitatRuntime.wheelItems;
     if (!items || items.length === 0) return;
 
-    const { isShort, radius } = getCategoryWheelMetrics();
-    const STEP_DEG = 18.5;
+    const { radius, perspective, stepDeg, maxAngleDeg } = getCategoryWheelMetrics();
     const pos = habitatRuntime.wheelPos;
     const activeIdx = appState.activeCategoryIndex;
+    const pStr = perspective.toFixed(1);
+    const rStr = radius.toFixed(1);
+    const fadeStart = maxAngleDeg - 22;
 
     for (let i = 0; i < items.length; i++) {
         const item = items[i];
         const { el, metaEl } = item;
         const delta = i - pos;
-        const absD = Math.abs(delta);
+        const angleDeg = -delta * stepDeg;
+        const absAngle = Math.abs(angleDeg);
 
-        if (absD > 1.85 || (isShort && absD > 0.85)) {
+        if (absAngle >= maxAngleDeg) {
             if (!item.hidden) {
                 el.style.opacity = '0';
                 el.style.visibility = 'hidden';
@@ -2518,37 +2534,35 @@ function renderCategoryWheelFrame() {
             continue;
         }
 
-        const angleDeg = -delta * STEP_DEG;
         const rad = (angleDeg * Math.PI) / 180;
-        const y = -radius * Math.sin(rad);
-        const x = radius * (1 - Math.cos(rad)) * 1.4;
-        const tiltDeg = angleDeg * 0.58;
-        const scale = Math.max(0.62, 1 - absD * 0.24);
+        const cosA = Math.max(0, Math.cos(rad));
+        const absD = Math.abs(delta);
 
-        let opacity;
-        if (isShort) {
-            opacity = Math.max(0, 1 - absD * 1.45);
-        } else if (absD <= 1) {
-            opacity = 1 - 0.58 * Math.pow(absD, 1.15);
-        } else {
-            opacity = Math.max(0, 0.42 * (1 - (absD - 1) / 0.78));
-        }
-
-        const metaOpacity = Math.max(0, 1 - absD * 2.6);
+        // Attenuazione ottica cilindrica simmetrica: massima nitidezza a 0°, svanisce pulita prima dell'orizzonte
+        const horizonFade = absAngle > fadeStart
+            ? Math.max(0, (maxAngleDeg - absAngle) / 22)
+            : 1;
+        const opacity = Math.pow(cosA, 1.9) * (0.64 + 0.36 * Math.pow(cosA, 4)) * horizonFade;
+        const metaOpacity = Math.max(0, 1 - absD * 2.2);
+        const zLayer = 10 - Math.min(9, Math.round(absD * 3));
 
         if (item.hidden) {
             el.style.visibility = 'visible';
             item.hidden = false;
         }
         el.style.opacity = opacity.toFixed(3);
-        const canTap = opacity > 0.14;
+        if (item.zLayer !== zLayer) {
+            el.style.zIndex = String(zLayer);
+            item.zLayer = zLayer;
+        }
+        const canTap = opacity > 0.12;
         if (item.canTap !== canTap) {
             el.style.pointerEvents = canTap ? 'auto' : 'none';
             item.canTap = canTap;
         }
-        el.style.transform = `translate3d(${x.toFixed(2)}px, calc(-50% + ${y.toFixed(2)}px), 0) rotate(${tiltDeg.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+        el.style.transform = `translate3d(0, -50%, 0) perspective(${pStr}px) translateZ(-${rStr}px) rotateX(${angleDeg.toFixed(2)}deg) translateZ(${rStr}px)`;
 
-        const isCentered = absD < 0.35;
+        const isCentered = absD < 0.32;
         if (item.centered !== isCentered) {
             el.classList.toggle('is-centered', isCentered);
             item.centered = isCentered;
@@ -2647,7 +2661,7 @@ function spinWheelTo(targetIndex, { immediate = false, initialVelocity = null } 
         habitatRuntime.wheelLastTs = ts;
 
         const diff = habitatRuntime.wheelTarget - habitatRuntime.wheelPos;
-        const accel = diff * 220 - habitatRuntime.wheelVel * 26;
+        const accel = diff * 205 - habitatRuntime.wheelVel * 26;
         habitatRuntime.wheelVel += accel * dt;
         habitatRuntime.wheelPos += habitatRuntime.wheelVel * dt;
 
@@ -2759,7 +2773,8 @@ function bindHabitatStaticEvents() {
         mMoved = true;
         const now = performance.now();
         const dt = Math.max(1, now - mLastTime);
-        mVelY = (ev.clientY - mLastY) / dt;
+        const instVel = (ev.clientY - mLastY) / dt;
+        mVelY = mVelY * 0.42 + instVel * 0.58;
         mLastY = ev.clientY;
         mLastTime = now;
         const { slotSpan } = getCategoryWheelMetrics();
@@ -2777,7 +2792,7 @@ function bindHabitatStaticEvents() {
             const { slotSpan } = getCategoryWheelMetrics();
             const velIdxPerSec = -(mVelY * 1000) / slotSpan;
             const maxIdx = Math.max(0, appState.categories.length - 1);
-            const projected = Math.round(habitatRuntime.wheelPos + Math.max(-1.2, Math.min(1.2, velIdxPerSec * 0.14)));
+            const projected = Math.round(habitatRuntime.wheelPos + Math.max(-2.1, Math.min(2.1, velIdxPerSec * 0.17)));
             const target = Math.max(0, Math.min(maxIdx, projected));
             if (target !== appState.activeCategoryIndex) {
                 const dir = target > appState.activeCategoryIndex ? 1 : -1;
@@ -2787,7 +2802,7 @@ function bindHabitatStaticEvents() {
             } else {
                 updateHabitatStage({ syncWheel: false });
             }
-            spinWheelTo(target, { initialVelocity: Math.max(-10, Math.min(10, velIdxPerSec)) });
+            spinWheelTo(target, { initialVelocity: Math.max(-11, Math.min(11, velIdxPerSec)) });
         } else {
             spinWheelTo(appState.activeCategoryIndex);
         }
@@ -3047,7 +3062,8 @@ function bindHabitat2DGestures(stageEl) {
         } else {
             const now = performance.now();
             const dt = Math.max(1, now - tLastTime);
-            tVelY = (touch.clientY - tLastY) / dt;
+            const instVel = (touch.clientY - tLastY) / dt;
+            tVelY = tVelY * 0.42 + instVel * 0.58;
             tLastY = touch.clientY;
             tLastTime = now;
             const { slotSpan } = getCategoryWheelMetrics();
@@ -3086,10 +3102,10 @@ function bindHabitat2DGestures(stageEl) {
             const { slotSpan } = getCategoryWheelMetrics();
             const maxIdx = Math.max(0, appState.categories.length - 1);
             const velIdxPerSec = -(tVelY * 1000) / slotSpan;
-            const flickImpulse = Math.max(-1.25, Math.min(1.25, velIdxPerSec * 0.14));
+            const flickImpulse = Math.max(-2.1, Math.min(2.1, velIdxPerSec * 0.17));
             let target = Math.round(habitatRuntime.wheelPos + flickImpulse);
             // Se gesto veloce breve non ha ancora superato metà scatto ma ha buona velocità
-            if (target === Math.round(tWheelStartPos) && Math.abs(tVelY) > 0.34 && Math.abs(tRawDy) >= 14) {
+            if (target === Math.round(tWheelStartPos) && Math.abs(tVelY) > 0.32 && Math.abs(tRawDy) >= 14) {
                 target = Math.round(tWheelStartPos) + (tRawDy < 0 ? 1 : -1);
             }
             target = Math.max(0, Math.min(maxIdx, target));
@@ -3102,7 +3118,7 @@ function bindHabitat2DGestures(stageEl) {
             } else {
                 updateHabitatStage({ syncWheel: false });
             }
-            spinWheelTo(target, { initialVelocity: Math.max(-10, Math.min(10, velIdxPerSec)) });
+            spinWheelTo(target, { initialVelocity: Math.max(-11, Math.min(11, velIdxPerSec)) });
         }
 
         tAxis = null;
@@ -3400,27 +3416,32 @@ function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = null, a
 
     const activeEntry = getEntry(dateStr, activeCat.id);
 
-    // 3. RUOTA INVISIBILE CATEGORIE SULLA DESTRA (DOM COSTRUITO SOLO SE CAMBIA LA LISTA CATEGORIE)
+    // 3. SELETTORE CILINDRICO 3D CATEGORIE SULLA DESTRA (DOM COSTRUITO SOLO SE CAMBIA LA LISTA)
     const listSig = cats.map(c => `${c.id}|${c.name}|${c.frequency}`).join(';;');
     const rebuiltWheel = listSig !== habitatRuntime.wheelListSig;
     if (rebuiltWheel && refs.catWheelDial) {
         habitatRuntime.wheelListSig = listSig;
-        refs.catWheelDial.innerHTML = cats.map((c, idx) => `
+        refs.catWheelDial.innerHTML = cats.map((c, idx) => {
+            const nameLen = (c.name || '').trim().length;
+            const lenCls = nameLen > 22 ? ' is-xlong' : (nameLen > 13 ? ' is-long' : '');
+            return `
             <button type="button" class="cat-wheel-item" data-cat-idx="${idx}" role="option" aria-selected="false">
-                <span class="cat-wheel-title">${escapeHtml(c.name)}</span>
+                <span class="cat-wheel-title${lenCls}">${escapeHtml(c.name)}</span>
                 <span class="cat-wheel-meta">
                     ${cats.length > 1 ? `<span class="cat-code">${idx + 1}/${cats.length}</span><span>·</span>` : ''}
                     <span>${c.frequency === 'daily' ? 'Quotidiana' : 'Flessibile'}</span>
                 </span>
             </button>
-        `).join('');
+        `;
+        }).join('');
         habitatRuntime.wheelItems = Array.from(refs.catWheelDial.querySelectorAll('.cat-wheel-item')).map(el => ({
             el,
             metaEl: el.querySelector('.cat-wheel-meta'),
             hidden: false,
             canTap: null,
             centered: null,
-            selected: null
+            selected: null,
+            zLayer: null
         }));
     }
 

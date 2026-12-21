@@ -159,72 +159,67 @@ export function renderOnetoSpriteSVG() {
 // ============================================================================
 export function renderSemaphorePedestalSVG() {
     return `
-    <svg class="semaphore-pedestal-svg" viewBox="0 0 80 132" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-            <linearGradient id="spMetal" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#221F1D"/>
-                <stop offset="22%" stop-color="#3A3532"/>
-                <stop offset="40%" stop-color="#56504C"/>
-                <stop offset="58%" stop-color="#3E3936"/>
-                <stop offset="84%" stop-color="#282422"/>
-                <stop offset="100%" stop-color="#1D1A19"/>
-            </linearGradient>
-            <linearGradient id="spCollar" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#1E1B1A"/>
-                <stop offset="26%" stop-color="#3C3734"/>
-                <stop offset="46%" stop-color="#534D49"/>
-                <stop offset="76%" stop-color="#2A2624"/>
-                <stop offset="100%" stop-color="#1A1716"/>
-            </linearGradient>
-            <linearGradient id="spTopShadow" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="rgba(12,10,9,0.72)"/>
-                <stop offset="100%" stop-color="rgba(12,10,9,0)"/>
-            </linearGradient>
-            <linearGradient id="spPlateTop" x1="12%" y1="0%" x2="88%" y2="100%">
-                <stop offset="0%" stop-color="#57514D"/>
-                <stop offset="45%" stop-color="#3B3633"/>
-                <stop offset="100%" stop-color="#24201E"/>
-            </linearGradient>
-            <radialGradient id="spFloorAO" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="rgba(34,24,18,0.44)"/>
-                <stop offset="58%" stop-color="rgba(34,24,18,0.22)"/>
-                <stop offset="100%" stop-color="rgba(34,24,18,0)"/>
-            </radialGradient>
-            <linearGradient id="spWallShadow" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="rgba(42,31,24,0.20)"/>
-                <stop offset="100%" stop-color="rgba(42,31,24,0)"/>
-            </linearGradient>
-        </defs>
-
-        <!-- Ombra morbida del palo proiettata leggermente verso destra sulla parete -->
-        <rect x="46" y="6" width="14" height="106" rx="5" fill="url(#spWallShadow)"/>
-
-        <!-- Ombra di contatto ellittica sul pavimento sotto la base circolare -->
-        <ellipse cx="42" cy="124.5" rx="34" ry="6.2" fill="url(#spFloorAO)"/>
-        <ellipse cx="40" cy="123.4" rx="25" ry="3.8" fill="rgba(26,18,14,0.34)"/>
-
-        <!-- Base circolare flangiata con spessore e smusso superiore -->
-        <path d="M15 117.5 C15 123 65 123 65 117.5 L65 120.8 C65 126.2 15 126.2 15 120.8 Z" fill="#1F1C1A"/>
-        <ellipse cx="40" cy="117.5" rx="25" ry="5.2" fill="url(#spPlateTop)" stroke="rgba(255,246,236,0.16)" stroke-width="0.7"/>
-        <ellipse cx="40" cy="116.8" rx="18" ry="3.1" fill="rgba(20,17,15,0.45)"/>
-
-        <!-- Campana svasata (raccordo tornito tra palo cilindrico e base) -->
-        <path d="M31.2 98 C31.2 106 25.5 111 23 115.6 C23 118.2 57 118.2 57 115.6 C54.5 111 48.8 106 48.8 98 Z"
-              fill="url(#spMetal)"/>
-        <path d="M24.2 115.4 C29 117.6 51 117.6 55.8 115.4" fill="none" stroke="rgba(255,246,236,0.16)" stroke-width="0.8"/>
-
-        <!-- Palo cilindrico centrale -->
-        <rect x="31.2" y="10" width="17.6" height="90" fill="url(#spMetal)"/>
-        <line x1="31.5" y1="10" x2="31.5" y2="100" stroke="rgba(255,246,236,0.10)" stroke-width="0.6"/>
-        <line x1="48.5" y1="10" x2="48.5" y2="100" stroke="rgba(238,228,214,0.14)" stroke-width="0.7"/>
-
-        <!-- Collare superiore tornito sotto la cassa del semaforo -->
-        <path d="M24.5 0 H55.5 V8.5 C55.5 11.4 53 12.6 49.5 12.6 H30.5 C27 12.6 24.5 11.4 24.5 8.5 Z"
-              fill="url(#spCollar)" stroke="rgba(255,246,236,0.12)" stroke-width="0.6"/>
-        <!-- Ombra portata della cassa semaforo sul collare e sulla cima del palo -->
-        <rect x="24.5" y="0" width="31" height="9" fill="url(#spTopShadow)"/>
-        <rect x="31.2" y="12.4" width="17.6" height="10" fill="url(#spTopShadow)"/>
-    </svg>`;
+    <div class="semaphore-pedestal" aria-hidden="true">
+        <svg class="ped-collar-svg" viewBox="0 0 80 22" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="spCollar" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#1E1B1A"/>
+                    <stop offset="26%" stop-color="#3C3734"/>
+                    <stop offset="46%" stop-color="#534D49"/>
+                    <stop offset="76%" stop-color="#2A2624"/>
+                    <stop offset="100%" stop-color="#1A1716"/>
+                </linearGradient>
+                <linearGradient id="spMetalTop" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#221F1D"/>
+                    <stop offset="22%" stop-color="#3A3532"/>
+                    <stop offset="40%" stop-color="#56504C"/>
+                    <stop offset="58%" stop-color="#3E3936"/>
+                    <stop offset="84%" stop-color="#282422"/>
+                    <stop offset="100%" stop-color="#1D1A19"/>
+                </linearGradient>
+                <linearGradient id="spTopShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="rgba(12,10,9,0.72)"/>
+                    <stop offset="100%" stop-color="rgba(12,10,9,0)"/>
+                </linearGradient>
+            </defs>
+            <rect x="31.2" y="10" width="17.6" height="12" fill="url(#spMetalTop)"/>
+            <path d="M24.5 0 H55.5 V8.5 C55.5 11.4 53 12.6 49.5 12.6 H30.5 C27 12.6 24.5 11.4 24.5 8.5 Z"
+                  fill="url(#spCollar)" stroke="rgba(255,246,236,0.12)" stroke-width="0.6"/>
+            <rect x="24.5" y="0" width="31" height="9" fill="url(#spTopShadow)"/>
+            <rect x="31.2" y="12.4" width="17.6" height="9.6" fill="url(#spTopShadow)"/>
+        </svg>
+        <div class="ped-shaft"></div>
+        <svg class="ped-base-svg" viewBox="0 0 80 34" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="spMetalBot" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#221F1D"/>
+                    <stop offset="22%" stop-color="#3A3532"/>
+                    <stop offset="40%" stop-color="#56504C"/>
+                    <stop offset="58%" stop-color="#3E3936"/>
+                    <stop offset="84%" stop-color="#282422"/>
+                    <stop offset="100%" stop-color="#1D1A19"/>
+                </linearGradient>
+                <linearGradient id="spPlateTop" x1="12%" y1="0%" x2="88%" y2="100%">
+                    <stop offset="0%" stop-color="#57514D"/>
+                    <stop offset="45%" stop-color="#3B3633"/>
+                    <stop offset="100%" stop-color="#24201E"/>
+                </linearGradient>
+                <radialGradient id="spFloorAO" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="rgba(34,24,18,0.44)"/>
+                    <stop offset="58%" stop-color="rgba(34,24,18,0.22)"/>
+                    <stop offset="100%" stop-color="rgba(34,24,18,0)"/>
+                </radialGradient>
+            </defs>
+            <ellipse cx="42" cy="26.5" rx="34" ry="6.2" fill="url(#spFloorAO)"/>
+            <ellipse cx="40" cy="25.4" rx="25" ry="3.8" fill="rgba(26,18,14,0.34)"/>
+            <path d="M15 19.5 C15 25 65 25 65 19.5 L65 22.8 C65 28.2 15 28.2 15 22.8 Z" fill="#1F1C1A"/>
+            <ellipse cx="40" cy="19.5" rx="25" ry="5.2" fill="url(#spPlateTop)" stroke="rgba(255,246,236,0.16)" stroke-width="0.7"/>
+            <ellipse cx="40" cy="18.8" rx="18" ry="3.1" fill="rgba(20,17,15,0.45)"/>
+            <path d="M31.2 0 C31.2 8 25.5 13 23 17.6 C23 20.2 57 20.2 57 17.6 C54.5 13 48.8 8 48.8 0 Z"
+                  fill="url(#spMetalBot)"/>
+            <path d="M24.2 17.4 C29 19.6 51 19.6 55.8 17.4" fill="none" stroke="rgba(255,246,236,0.16)" stroke-width="0.8"/>
+        </svg>
+    </div>`;
 }
 
 export function renderWallTechMarksSVG({ isLight = true }) {
@@ -236,7 +231,7 @@ export function renderWallTechMarksSVG({ isLight = true }) {
             <path d="M195 120 H205 M200 115 V125"/>
             <path d="M195 280 H205 M200 275 V285"/>
         </g>
-        <g font-family="JetBrains Mono, monospace" fill="${stencilCol}">
+        <g font-family="IBM Plex Mono, monospace" fill="${stencilCol}">
             <text x="26" y="34" font-size="7" font-weight="600" letter-spacing="1.5">HAB-01</text>
             <text x="26" y="45" font-size="5.8" font-weight="500" letter-spacing="1.2" opacity="0.75">UNIT / OKAPI</text>
             <text x="378" y="124" text-anchor="end" font-size="6" letter-spacing="0.8" opacity="0.75">+1.20</text>

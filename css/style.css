@@ -1892,6 +1892,7 @@ button {
     z-index: 14;
     transform: translate3d(62cqw, 0, 0);
     --oneto-stride-ms: 420ms;
+    --dodge-ms: 1150ms;
     --dodge-x: 0px;
     --dodge-y: 0px;
     --dodge-sx: 1;
@@ -1914,11 +1915,12 @@ button {
     height: 100%;
     transform-origin: center bottom;
     transform: translate3d(var(--dodge-x, 0px), var(--dodge-y, 0px), 0) scale(var(--dodge-sx, 1), var(--dodge-sy, 1));
-    transition: transform 340ms var(--ease-spring);
+    transition: transform var(--dodge-ms, 1150ms) cubic-bezier(0.25, 0.85, 0.35, 1);
 }
 
 .oneto-walker.is-dodging-crouch .oneto-dodge,
-.oneto-walker.is-dodging-edge .oneto-dodge {
+.oneto-walker.is-dodging-edge .oneto-dodge,
+.oneto-walker.is-dodge-moving .oneto-dodge {
     will-change: transform;
 }
 
@@ -1926,7 +1928,7 @@ button {
     width: 100%;
     height: 100%;
     transform-origin: center bottom;
-    transition: transform 520ms var(--ease-smooth);
+    transition: transform 740ms var(--ease-smooth);
 }
 
 .oneto-walker.lean-left .oneto-lean { transform: rotate(-1.6deg); }
@@ -1935,11 +1937,9 @@ button {
 .oneto-walker.is-traveling.lean-right .oneto-lean { transform: rotate(3.2deg); }
 .oneto-walker.is-peeking.lean-left .oneto-lean { transform: rotate(-7.5deg) translateX(-2px); }
 .oneto-walker.is-peeking.lean-right .oneto-lean { transform: rotate(7.5deg) translateX(2px); }
-.oneto-walker.is-dodging-crouch .oneto-lean { transform: rotate(var(--dodge-rot, 3deg)); }
-.oneto-walker.is-dodging-edge.dodge-right .oneto-lean { transform: rotate(-7.5deg); }
-.oneto-walker.is-dodging-edge.dodge-left .oneto-lean { transform: rotate(7.5deg); }
-.oneto-walker.is-dodge-greet.dodge-right .oneto-lean { transform: translate3d(-9px, -2px, 0) rotate(-11deg); }
-.oneto-walker.is-dodge-greet.dodge-left .oneto-lean { transform: translate3d(9px, -2px, 0) rotate(11deg); }
+.oneto-walker.is-dodging-crouch .oneto-lean { transform: rotate(var(--dodge-rot, 2.6deg)); }
+.oneto-walker.is-dodging-edge.dodge-right .oneto-lean { transform: rotate(-8.5deg); }
+.oneto-walker.is-dodging-edge.dodge-left .oneto-lean { transform: rotate(8.5deg); }
 .oneto-walker.posture-shift .oneto-lean { transform: translateY(1px) rotate(1.1deg); }
 
 /* Respirazione GPU-composited sul wrapper HTML (zero repaint vettoriale continuo dell'SVG!) */
@@ -2015,9 +2015,12 @@ button {
 .oneto-leg-l { transform-origin: 71px 132px; }
 .oneto-leg-r { transform-origin: 113px 132px; }
 
-.oneto-walker.is-walking .oneto-body { animation: onetoBob var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
-.oneto-walker.is-walking .oneto-leg-l { animation: onetoStepL var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
-.oneto-walker.is-walking .oneto-leg-r { animation: onetoStepR var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.oneto-walker.is-walking .oneto-body,
+.oneto-walker.is-dodge-moving .oneto-body { animation: onetoBob var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.oneto-walker.is-walking .oneto-leg-l,
+.oneto-walker.is-dodge-moving .oneto-leg-l { animation: onetoStepL var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.oneto-walker.is-walking .oneto-leg-r,
+.oneto-walker.is-dodge-moving .oneto-leg-r { animation: onetoStepR var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
 
 @keyframes onetoBob {
     0%, 100% { transform: translateY(0px); }
@@ -2037,6 +2040,9 @@ button {
     .oneto-walker.is-walking .oneto-body,
     .oneto-walker.is-walking .oneto-leg-l,
     .oneto-walker.is-walking .oneto-leg-r,
+    .oneto-walker.is-dodge-moving .oneto-body,
+    .oneto-walker.is-dodge-moving .oneto-leg-l,
+    .oneto-walker.is-dodge-moving .oneto-leg-r,
     .sf-cell.is-caret::before,
     .chrono-sf-housing.is-running .chrono-sf-led,
     .chrono-sf-housing.is-running .chrono-sf-colon {

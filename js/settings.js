@@ -1,17 +1,20 @@
 /**
  * VISTA 3: IMPOSTAZIONI FRAMELESS SULLA PARETE, ARCHIVIAZIONE ABITUDINI,
- * RIORDINO DRAG-AND-DROP TATTILE (TOUCH + MOUSE) & EXPORT/IMPORT DATI — ONETO
+ * RIORDINO DRAG-AND-DROP TATTILE (TOUCH + MOUSE) & ESPORTAZIONE EXCEL (.xlsx) — ONETO
  */
 
 import { CONFIG } from './config.js';
 import {
+    IT_WEEKDAYS_SHORT,
     MAX_CATEGORY_NAME_LEN,
     TIME_STEP,
     appState,
     escapeHtml,
     getActiveCategories,
     getArchivedCategories,
-    getTodayStr
+    getTodayStr,
+    isEntryFilled,
+    parseLocalDate
 } from './state.js';
 import {
     applyTheme,
@@ -27,12 +30,12 @@ import { playFeedback } from './audio.js';
 import { loadProfilesList, logoutProfile } from './auth.js';
 import {
     deleteCategory,
-    restoreFromBackup,
     saveCategoriesOrder,
     saveSettings,
     upsertCategory
 } from './storage.js';
-import { getNumericThresholds, migrateBackupPayload } from './migrations.js';
+import { getNumericThresholds } from './migrations.js';
+import { buildExcelWorkbookBlob } from './excel-export.js';
 import { renderCurrentView } from './sidewalk-shell.js';
 
 const settingsCallbacks = {
@@ -46,7 +49,13 @@ export function registerSettingsCallbacks(cbs) {
     Object.assign(settingsCallbacks, cbs);
 }
 
-function exportCSV() {
+const SEMAPHORE_EXCEL_CELL = {
+    green:  { v: 'Verde',  s: 4 },
+    yellow: { v: 'Giallo', s: 5 },
+    red:    { v: 'Rosso',  s: 6 }
+};
+
+function exportExcel() {
     const entriesMap = appState.entriesMap;
     const notesMap = appState.notesMap;
     const allDates = [...new Set([
@@ -54,62 +63,54 @@ function exportCSV() {
         ...appState.notes.map(n => n.entry_date)
     ])].sort().reverse();
 
-    const headers = ['Data', ...appState.categories.map(c => c.unit ? `${c.name} (${c.unit})` : c.name), 'Nota'];
+    // Include tutte le abitudini attive + le archiviate che hanno almeno una registrazione storica
+    const exportCats = appState.categories.filter(c =>
+        !c.archived || allDates.some(d => isEntryFilled(c, entriesMap.get(`${d}::${c.id}`)))
+    );
+
+    const headers = [
+        'Data',
+        'Giorno',
+        ...exportCats.map(c => {
+            const base = c.type === 'numeric' && c.unit ? `${c.name} (${c.unit})` : c.name;
+            return c.archived ? `${base} [arch.]` : base;
+        }),
+        'Nota'
+    ];
+
     const rows = allDates.map(d => {
-        const cols = appState.categories.map(c => {
+        const dt = parseLocalDate(d);
+        const weekday = IT_WEEKDAYS_SHORT[dt.getDay()] || '';
+        const cols = exportCats.map(c => {
             const e = entriesMap.get(`${d}::${c.id}`);
-            if (!e) return '';
-            return c.type === 'semaphore' ? (e.value_color || '') : (e.value_num ?? '');
+            if (!e) return null;
+            if (c.type === 'semaphore') {
+                return SEMAPHORE_EXCEL_CELL[e.value_color] || null;
+            }
+            const num = e.value_num !== null && e.value_num !== undefined ? Number(e.value_num) : NaN;
+            return Number.isFinite(num) && num > 0 ? { v: num, s: 3 } : null;
         });
-        const note = (notesMap.get(d)?.note || '').replace(/"/g, '""');
-        return [d, ...cols, `"${note}"`].join(',');
+        const noteText = (notesMap.get(d)?.note || '').trim();
+        return [
+            { v: d, s: 2 },
+            { v: weekday, s: 2 },
+            ...cols,
+            noteText ? { v: noteText, s: 0 } : null
+        ];
     });
 
-    const csv = '\uFEFF' + [headers.map(h => `"${h.replace(/"/g, '""')}"`).join(','), ...rows].join('\n');
-    downloadFile(csv, `oneto-${appState.profile.slug}-${getTodayStr()}.csv`, 'text/csv;charset=utf-8');
-    playFeedback('confirm');
-    showToast('CSV esportato.');
-}
-
-function exportBackupJSON() {
-    const payload = {
-        app: CONFIG.APP_NAME,
-        app_version: CONFIG.APP_VERSION,
-        schema_version: CONFIG.SCHEMA_VERSION,
-        exported_at: new Date().toISOString(),
-        profile: appState.profile.display_name,
-        settings: appState.settings,
-        categories: appState.categories,
-        entries: appState.entries,
-        notes: appState.notes
-    };
+    const blob = buildExcelWorkbookBlob({
+        sheetName: 'Oneto',
+        headers,
+        rows
+    });
     downloadFile(
-        JSON.stringify(payload, null, 2),
-        `oneto-backup-${appState.profile.slug}-${getTodayStr()}.json`,
-        'application/json'
+        blob,
+        `oneto-${appState.profile.slug}-${getTodayStr()}.xlsx`,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     );
     playFeedback('confirm');
-    showToast('Backup JSON scaricato.');
-}
-
-async function handleImportBackupJSON(ev) {
-    const file = ev.target.files?.[0];
-    if (!file) return;
-    try {
-        const text = await file.text();
-        const parsed = JSON.parse(text);
-        const migratedState = migrateBackupPayload(parsed);
-        await restoreFromBackup(appState.user.id, migratedState);
-        await settingsCallbacks.onReloadUserState?.();
-        renderCurrentView();
-        playFeedback('confirm');
-        showToast('Backup ripristinato!');
-    } catch (err) {
-        playFeedback('warning');
-        showToast(`Errore ripristino: ${err.message}`);
-    } finally {
-        ev.target.value = '';
-    }
+    showToast('Tabella Excel esportata.');
 }
 
 function formatCategoryMeta(c) {
@@ -261,12 +262,7 @@ export function renderSettingsView(container) {
             </div>
 
             <div class="actions-grid settings-data-actions">
-                <button id="export-csv-btn" class="btn btn-recessed btn-sm">Esporta CSV</button>
-                <button id="export-json-btn" class="btn btn-recessed btn-sm">Backup JSON</button>
-                <label class="btn btn-recessed btn-sm" style="cursor:pointer">
-                    Ripristina JSON
-                    <input id="import-json-input" type="file" accept="application/json" class="hidden">
-                </label>
+                <button id="export-excel-btn" class="btn btn-recessed btn-sm">Esporta Excel (.xlsx)</button>
             </div>
         </section>
     `;
@@ -595,9 +591,7 @@ function bindSettingsEvents() {
         settingsCallbacks.onSignedOut?.();
     });
 
-    document.getElementById('export-csv-btn')?.addEventListener('click', exportCSV);
-    document.getElementById('export-json-btn')?.addEventListener('click', exportBackupJSON);
-    document.getElementById('import-json-input')?.addEventListener('change', handleImportBackupJSON);
+    document.getElementById('export-excel-btn')?.addEventListener('click', exportExcel);
 }
 
 // ============================================================================

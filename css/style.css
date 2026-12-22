@@ -59,8 +59,7 @@ button {
 
     .app-root {
         background-color: var(--bg-outer);
-        background-image: radial-gradient(circle, var(--dot-matrix) 1px, transparent 1px);
-        background-size: 20px 20px;
+        background-image: radial-gradient(ellipse 80% 70% at 50% 35%, var(--wall-light) 0%, transparent 72%);
     }
 
     .app-root.has-shell {
@@ -176,10 +175,9 @@ button {
     container-name: stage;
 }
 
-/* Parete modulare 100% proporzionale (lastre quadrate esatte 24% x 24cqw su ogni schermo)
-   - Fughe orizzontali non-ripetitive con passo 24cqw (uguale alla larghezza 24% delle colonne)
-   - 4 fughe verticali percentuali (14%, 38%, 62%, 86%) allineate con la passerella 3D
-   - Grana minerale + micro-puntinatura statiche su Canvas GPU */
+/* Parete monolitica continua in cemento architettonico gettato (zero piastrelle, zero fughe)
+   - Luce radente da galleria + sfumatura verticale calda
+   - Layer materico continuo scorrevole in parallasse morbida su GPU pura */
 .app-wall-backdrop {
     position: absolute;
     inset: 0;
@@ -189,67 +187,37 @@ button {
     transform: translateZ(0);
     background-color: var(--bg-canvas);
     background-image:
-        linear-gradient(
-            180deg,
-            var(--wall-seam) 0px,
-            var(--wall-seam) 1px,
-            var(--wall-seam-hi) 1px,
-            var(--wall-seam-hi) 2px,
-            transparent 2px
-        ),
-        linear-gradient(166deg, var(--wall-top) 0%, var(--wall-bot) 100%);
-    background-size: 100% 24cqw, 100% 100%;
-    background-position: 0 14cqw, 0 0;
+        radial-gradient(ellipse 92% 62% at 24% 14%, var(--wall-light) 0%, transparent 70%),
+        linear-gradient(172deg, var(--wall-top) 0%, var(--wall-bot) 100%);
 }
 
-.wall-v-seams {
+.wall-concrete-track {
     position: absolute;
-    inset: 0;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 240%;
+    opacity: 0.18;
+    background-repeat: repeat;
+    background-size: 360px 360px;
     transform: translate3d(0, 0, 0);
 }
 
-.app-stage-shell.is-gliding .wall-v-seams,
+[data-theme="dark"] .wall-concrete-track {
+    opacity: 0.15;
+}
+
+.app-stage-shell.is-gliding .wall-concrete-track,
 .app-stage-shell.is-gliding .sidewalk-floor-track,
 .app-stage-shell.is-gliding .app-views-track,
 .app-stage-shell.is-gliding .sidewalk-active-bar {
     will-change: transform;
 }
 
-.wall-v-seam {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    background: var(--wall-seam);
-    box-shadow: 1px 0 0 var(--wall-seam-hi);
-}
-
-.wall-v-seam.s0 { left: -10%; }
-.wall-v-seam.s1 { left: 14%; }
-.wall-v-seam.s2 { left: 38%; }
-.wall-v-seam.s3 { left: 62%; }
-.wall-v-seam.s4 { left: 86%; }
-.wall-v-seam.s5 { left: 110%; }
-
-/* Grana minerale bitmap statica su tutta la parete (zero filtro SVG live) */
-.app-wall-grain {
-    position: absolute;
-    inset: 0;
-    opacity: 0.042;
-    background-repeat: repeat;
-    background-size: 128px 128px;
-}
-
-[data-theme="dark"] .app-wall-grain {
-    opacity: 0.052;
-}
-
 /* ============================================================================
-   MARCIAPIEDE 3D SCORREVOLE & PISTA ORIZZONTALE DEI 3 SPAZI (120 FPS)
-   - Piano calpestabile prospettico in vero 3D CSS (perspective = 4.453924 * H,
-     rotateX(60deg)): le fughe del pavimento scorrono saldate al pixel con quelle
-     della parete (scala prospettica esatta 0.72 -> 1.00) su GPU pura.
-   - Facciata frontale a 3 mattonelle uguali con i 3 menù al centro.
+   MARCIAPIEDE MONOLITICO IN CEMENTO SCORREVOLE & PISTA DEI 3 SPAZI (120 FPS)
+   - Piano calpestabile prospettico in cemento continuo (zero piastrelle o fughe)
+   - Facciata frontale continua in cemento gettato con i 3 menù allineati
    ============================================================================ */
 .sidewalk-ledge-layer {
     position: absolute;
@@ -272,45 +240,31 @@ button {
     bottom: 0;
     width: 500%;
     height: 200%;
-    display: flex;
     transform-origin: 30% 100%;
     transform: rotateX(60deg) translate3d(0, 0, 0);
     background-color: var(--sidewalk-top-front);
-}
-
-.sidewalk-slab {
-    position: relative;
-    flex: 1 0 0;
-    height: 100%;
-    border-left: 1.5px solid var(--sidewalk-seam);
-    box-shadow: inset 1.5px 0 0 var(--sidewalk-seam-hi);
-    background: linear-gradient(
+    background-image: linear-gradient(
         90deg,
-        var(--sidewalk-slab-sheen) 0%,
-        transparent 30%,
-        transparent 82%,
-        var(--sidewalk-slab-edge) 100%
+        transparent 0%,
+        var(--wall-light) 18%,
+        transparent 40%,
+        var(--wall-light) 64%,
+        transparent 88%,
+        var(--wall-light) 100%
     );
 }
 
-.sidewalk-slab:nth-child(even)::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--sidewalk-slab-alt);
-}
-
-.sidewalk-floor-grain {
+.sidewalk-floor-concrete {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.055;
+    opacity: 0.26;
     background-repeat: repeat;
-    background-size: 128px 128px;
+    background-size: 300px 300px;
 }
 
-[data-theme="dark"] .sidewalk-floor-grain {
-    opacity: 0.07;
+[data-theme="dark"] .sidewalk-floor-concrete {
+    opacity: 0.22;
 }
 
 .sidewalk-ledge-shade {
@@ -379,7 +333,7 @@ button {
     padding: calc(4.2cqw + var(--safe-top)) 4cqw clamp(5.5rem, 22cqw, 7.25rem);
 }
 
-/* Facciata frontale del marciapiede: 3 mattonelle uguali allineate alle fughe prospettiche fino al fondo */
+/* Facciata frontale continua del marciapiede in cemento gettato (zero fughe a piastrelle) */
 .sidewalk-dock {
     position: absolute;
     left: 0;
@@ -395,31 +349,19 @@ button {
     inset: 0;
     pointer-events: none;
     background: linear-gradient(180deg, var(--sidewalk-face-top) 0%, var(--sidewalk-face-bot) 100%);
-    box-shadow: inset 0 1.2px 0 var(--sidewalk-seam-hi);
+    box-shadow: inset 0 1px 0 var(--sidewalk-seam-hi);
 }
 
-.sidewalk-tile-seam {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1.2px;
-    background: var(--sidewalk-seam);
-    box-shadow: 1.2px 0 0 var(--sidewalk-seam-hi);
-}
-
-.sidewalk-tile-seam.t1 { left: 33.3333%; }
-.sidewalk-tile-seam.t2 { left: 66.6667%; }
-
-.sidewalk-face-grain {
+.sidewalk-face-concrete {
     position: absolute;
     inset: 0;
-    opacity: 0.048;
+    opacity: 0.22;
     background-repeat: repeat;
-    background-size: 128px 128px;
+    background-size: 360px 360px;
 }
 
-[data-theme="dark"] .sidewalk-face-grain {
-    opacity: 0.06;
+[data-theme="dark"] .sidewalk-face-concrete {
+    opacity: 0.18;
 }
 
 /* Indicatore terracotta scorrevole sul bordo smussato della mattonella attiva */

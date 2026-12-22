@@ -126,7 +126,7 @@ export function teardownShellRuntime() {
     shellRuntime.mounted = false;
     shellRuntime.shellEl = null;
     shellRuntime.trackEl = null;
-    shellRuntime.wallSeamsEl = null;
+    shellRuntime.wallConcreteEl = null;
     shellRuntime.floorTrackEl = null;
     shellRuntime.tilesEl = null;
     shellRuntime.activeBarEl = null;
@@ -148,11 +148,9 @@ function applySidewalkFrame() {
     if (shellRuntime.trackEl) {
         shellRuntime.trackEl.style.transform = `translate3d(${(-pos * 33.333333).toFixed(4)}%, 0, 0)`;
     }
-    // 3 moduli parete (72%) + 3 lastre marciapiede (100% sul bordo anteriore) per schermata:
-    // scala prospettica esatta 0.72 -> fughe parete e pavimento sempre saldate al pixel!
-    if (shellRuntime.wallSeamsEl) {
-        const u = ((pos * 3) % 1 + 1) % 1;
-        shellRuntime.wallSeamsEl.style.transform = `translate3d(${(-u * 24).toFixed(3)}%, 0, 0)`;
+    // Parallasse fluida della parete continua in cemento gettato (senza giunti a piastrelle)
+    if (shellRuntime.wallConcreteEl) {
+        shellRuntime.wallConcreteEl.style.transform = `translate3d(${(-pos * 24).toFixed(3)}%, 0, 0)`;
     }
     if (shellRuntime.floorTrackEl) {
         shellRuntime.floorTrackEl.style.transform = `rotateX(60deg) translate3d(${(-pos * 20).toFixed(4)}%, 0, 0)`;
@@ -579,32 +577,22 @@ export function renderApp() {
     rootEl.classList.add('has-shell');
     const initialIdx = Math.max(0, TAB_ORDER.indexOf(appState.activeTab));
     document.body.classList.toggle('mode-habitat', appState.activeTab === 'today');
-    const grainUrl = getStaticGrainDataUrl();
-    const grainStyle = grainUrl ? `background-image:url(${grainUrl})` : '';
-    const sidewalkSlabsMarkup = '<span class="sidewalk-slab"></span>'.repeat(15);
+    const concreteUrl = getStaticGrainDataUrl();
+    const concreteStyle = concreteUrl ? `background-image:url(${concreteUrl})` : '';
 
     rootEl.innerHTML = `
         <div class="app-device-frame">
             <div class="app-stage-shell" id="app-stage-shell">
                 <div class="ios-status-cap" aria-hidden="true"></div>
-                <!-- 1. Parete modulare continua in cemento caldo (scorre saldata al pavimento) -->
+                <!-- 1. Parete continua in cemento architettonico gettato (zero piastrelle) -->
                 <div class="app-wall-backdrop" aria-hidden="true">
-                    <div class="wall-v-seams" id="wall-v-seams">
-                        <div class="wall-v-seam s0"></div>
-                        <div class="wall-v-seam s1"></div>
-                        <div class="wall-v-seam s2"></div>
-                        <div class="wall-v-seam s3"></div>
-                        <div class="wall-v-seam s4"></div>
-                        <div class="wall-v-seam s5"></div>
-                    </div>
-                    <div class="app-wall-grain" style="${grainStyle}"></div>
+                    <div class="wall-concrete-track" id="wall-concrete-track" style="${concreteStyle}"></div>
                 </div>
 
-                <!-- 2. Piano calpestabile superiore del marciapiede 3D scorrevole (15 lastre in prospettiva esatta) -->
+                <!-- 2. Piano calpestabile superiore del marciapiede in cemento continuo scorrevole -->
                 <div class="sidewalk-ledge-layer" aria-hidden="true">
                     <div class="sidewalk-floor-track" id="sidewalk-floor-track">
-                        ${sidewalkSlabsMarkup}
-                        <div class="sidewalk-floor-grain" style="${grainStyle}"></div>
+                        <div class="sidewalk-floor-concrete" style="${concreteStyle}"></div>
                     </div>
                     <div class="sidewalk-ledge-shade"></div>
                 </div>
@@ -631,12 +619,10 @@ export function renderApp() {
                     </div>
                 </div>
 
-                <!-- 5. Facciata frontale del marciapiede a 3 mattonelle uguali (i 3 menù al centro delle mattonelle) -->
+                <!-- 5. Facciata frontale continua del marciapiede in cemento (navigazione scorrevole) -->
                 <nav class="sidewalk-dock" id="sidewalk-dock" aria-label="Navigazione principale">
                     <div class="sidewalk-face-bg" aria-hidden="true">
-                        <div class="sidewalk-tile-seam t1"></div>
-                        <div class="sidewalk-tile-seam t2"></div>
-                        <div class="sidewalk-face-grain" style="${grainStyle}"></div>
+                        <div class="sidewalk-face-concrete" style="${concreteStyle}"></div>
                     </div>
                     <div class="sidewalk-active-bar" id="sidewalk-active-bar" aria-hidden="true">
                         <span></span>
@@ -674,7 +660,7 @@ export function renderApp() {
     shellRuntime.mounted = true;
     shellRuntime.shellEl = document.getElementById('app-stage-shell');
     shellRuntime.trackEl = document.getElementById('app-views-track');
-    shellRuntime.wallSeamsEl = document.getElementById('wall-v-seams');
+    shellRuntime.wallConcreteEl = document.getElementById('wall-concrete-track');
     shellRuntime.floorTrackEl = document.getElementById('sidewalk-floor-track');
     shellRuntime.tilesEl = document.getElementById('sidewalk-tiles');
     shellRuntime.activeBarEl = document.getElementById('sidewalk-active-bar');

@@ -108,7 +108,7 @@ export const shellRuntime = {
     mounted: false,
     shellEl: null,
     trackEl: null,
-    wallSeamsEl: null,
+    wallConcreteEl: null,
     floorTrackEl: null,
     tilesEl: null,
     activeBarEl: null,

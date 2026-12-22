@@ -46,29 +46,24 @@
 :root,
 [data-theme="light"] {
     --bg-outer: #E5DCD0;
-    --bg-canvas: #EFE8DD;
-    --wall-top: #F2EBE0;
-    --wall-bot: #E7DDD0;
-    --wall-seam: rgba(74, 60, 48, 0.11);
+    --bg-canvas: #EDE6DB;
+    --wall-top: #F1EAE0;
+    --wall-bot: #E3D8CA;
+    --wall-light: rgba(255, 252, 246, 0.42);
     --wall-seam-hi: rgba(255, 253, 249, 0.65);
-    --sidewalk-top-front: #EAE1D5;
-    --sidewalk-top-back: rgba(208, 194, 174, 0.72);
-    --sidewalk-wall-ao: rgba(54, 42, 34, 0.14);
-    --sidewalk-slab-sheen: rgba(255, 252, 247, 0.24);
-    --sidewalk-slab-edge: rgba(68, 55, 45, 0.065);
-    --sidewalk-slab-alt: rgba(68, 55, 45, 0.026);
-    --sidewalk-face-top: #E0D5C7;
-    --sidewalk-face-bot: #D1C4B4;
-    --sidewalk-seam: rgba(68, 55, 45, 0.22);
-    --sidewalk-seam-hi: rgba(255, 252, 247, 0.72);
-    --sidewalk-tile-active: rgba(255, 252, 247, 0.28);
+    --sidewalk-top-front: #E7DED1;
+    --sidewalk-top-back: rgba(196, 182, 163, 0.68);
+    --sidewalk-wall-ao: rgba(54, 42, 34, 0.16);
+    --sidewalk-face-top: #DDD2C3;
+    --sidewalk-face-bot: #CFC2B1;
+    --sidewalk-seam: rgba(68, 55, 45, 0.20);
+    --sidewalk-seam-hi: rgba(255, 252, 247, 0.66);
+    --sidewalk-tile-active: rgba(255, 252, 247, 0.24);
     --bg-elevated: #FAF6F0;
     --bg-card: rgba(250, 246, 240, 0.90);
     --bg-input: #ECE3D8;
     --bg-recessed: #E3D9CD;
     --bg-subtle: rgba(54, 42, 34, 0.055);
-
-    --dot-matrix: rgba(74, 60, 48, 0.068);
 
     --border-subtle: rgba(68, 55, 45, 0.11);
     --border-strong: rgba(68, 55, 45, 0.22);
@@ -110,29 +105,24 @@
 /* DARK MODE — Variante serale calda (Marrone-basalto morbido, zero neri assoluti) */
 [data-theme="dark"] {
     --bg-outer: #171412;
-    --bg-canvas: #201C19;
-    --wall-top: #25211D;
+    --bg-canvas: #211D1A;
+    --wall-top: #27231F;
     --wall-bot: #1B1815;
-    --wall-seam: rgba(242, 232, 220, 0.08);
-    --wall-seam-hi: rgba(255, 246, 236, 0.04);
-    --sidewalk-top-front: #292420;
-    --sidewalk-top-back: rgba(22, 19, 16, 0.78);
-    --sidewalk-wall-ao: rgba(0, 0, 0, 0.36);
-    --sidewalk-slab-sheen: rgba(255, 246, 236, 0.036);
-    --sidewalk-slab-edge: rgba(0, 0, 0, 0.16);
-    --sidewalk-slab-alt: rgba(255, 246, 236, 0.018);
+    --wall-light: rgba(255, 244, 232, 0.055);
+    --wall-seam-hi: rgba(255, 246, 236, 0.05);
+    --sidewalk-top-front: #2A2521;
+    --sidewalk-top-back: rgba(18, 15, 13, 0.78);
+    --sidewalk-wall-ao: rgba(0, 0, 0, 0.38);
     --sidewalk-face-top: #24201C;
-    --sidewalk-face-bot: #1A1714;
+    --sidewalk-face-bot: #191613;
     --sidewalk-seam: rgba(242, 232, 220, 0.13);
     --sidewalk-seam-hi: rgba(255, 246, 236, 0.08);
-    --sidewalk-tile-active: rgba(255, 246, 236, 0.055);
+    --sidewalk-tile-active: rgba(255, 246, 236, 0.048);
     --bg-elevated: #2A2521;
     --bg-card: rgba(40, 35, 31, 0.90);
     --bg-input: #1D1917;
     --bg-recessed: #181513;
     --bg-subtle: rgba(242, 232, 220, 0.06);
-
-    --dot-matrix: rgba(242, 232, 220, 0.058);
 
     --border-subtle: rgba(242, 232, 220, 0.10);
     --border-strong: rgba(242, 232, 220, 0.22);

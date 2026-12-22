@@ -250,24 +250,25 @@ function getElementCenterInChamber(el, chamberRect) {
     };
 }
 
-function buildCurvedBeadKeyframes(fromPt, toPt, { bowY = 0, mode = 'in' } = {}) {
-    const midX = (fromPt.x + toPt.x) * 0.5;
-    const midY = (fromPt.y + toPt.y) * 0.5 + bowY;
-    const stops = [0, 0.16, 0.38, 0.62, 0.82, 0.93, 1];
-    const inScale = [1.0, 1.18, 1.30, 1.42, 1.65, 2.05, 2.35];
-    const inOp    = [0.96, 1.0, 1.0, 1.0, 0.96, 0.55, 0];
-    const outScale = [2.10, 1.58, 1.28, 1.15, 1.06, 1.0, 0.92];
-    const outOp    = [0.28, 0.96, 1.0, 1.0, 0.96, 0.88, 0];
+function buildStraightVerticalBeadKeyframes(fromPt, toPt, { mode = 'in' } = {}) {
+    // Traiettoria puramente verticale lungo l'asse del semaforo (Δx = 0) con allungamento fluido a goccia
+    const x = toPt.x;
+    const stops = [0, 0.16, 0.40, 0.65, 0.84, 0.94, 1];
+    const inSx  = [1.0, 0.92, 0.86, 0.94, 1.42, 1.98, 2.28];
+    const inSy  = [1.0, 1.18, 1.32, 1.24, 1.48, 2.02, 2.28];
+    const inOp  = [0.98, 1.0, 1.0, 1.0, 0.96, 0.56, 0];
+    const outSx = [2.02, 1.45, 0.90, 0.88, 0.96, 1.0, 0.95];
+    const outSy = [2.02, 1.52, 1.28, 1.22, 1.08, 1.0, 0.95];
+    const outOp = [0.30, 0.96, 1.0, 1.0, 0.96, 0.88, 0];
 
     return stops.map((t, idx) => {
-        const inv = 1 - t;
-        const x = inv * inv * fromPt.x + 2 * inv * t * midX + t * t * toPt.x;
-        const y = inv * inv * fromPt.y + 2 * inv * t * midY + t * t * toPt.y;
-        const sc = mode === 'in' ? inScale[idx] : outScale[idx];
+        const y = fromPt.y + (toPt.y - fromPt.y) * t;
+        const sx = mode === 'in' ? inSx[idx] : outSx[idx];
+        const sy = mode === 'in' ? inSy[idx] : outSy[idx];
         const op = mode === 'in' ? inOp[idx] : outOp[idx];
         return {
             offset: t,
-            transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(2)})`,
+            transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`,
             opacity: op
         };
     });
@@ -291,19 +292,12 @@ function launchBeadAnimation(beadEl, color, keyframes, duration) {
     return anim;
 }
 
-function getLensArcBowY(color, chamberH, fallbackDir, separateOffset = 0) {
-    const amp = Math.min(24, chamberH * 0.038);
-    if (color === 'red') return -amp + separateOffset;
-    if (color === 'green') return amp + separateOffset;
-    return fallbackDir * Math.min(12, chamberH * 0.02) + separateOffset;
-}
-
 /**
- * Coreografia fluida della luce tra bollino della categoria sulla ruota e lente del semaforo:
- * - Rosso -> lente rossa (alto), Giallo -> lente gialla (centro), Verde -> lente verde (basso).
- * - Quando selezioni una categoria con stato, il bollino si stacca dalla colonna allineata e fluisce nella lente esatta.
- * - Quando lasci una categoria accesa, la luce esce dalla sua lente e si posa nel bollino della categoria uscente.
- * Restituisce true se l'accensione della lente in ingresso è gestita in modo differito all'arrivo del bollino.
+ * Coreografia verticale pura lungo l'asse del semaforo (Δx = 0):
+ * - I bollini stanno allineati dritti sopra il cappuccio (-1) e lungo il palo (+1) sull'asse centrale del semaforo.
+ * - Quando selezioni una categoria, il bollino scende/sale DRITTO dentro il semaforo fino alla lente esatta
+ *   (rosso in alto, giallo al centro, verde in basso) accendendola all'arrivo.
+ * - Quando lasci una categoria, la luce esce dritta dalla sua lente e si posa nel bollino della categoria uscente.
  */
 function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextColor, isNumeric, isRunningHere }) {
     if (prefersReducedMotion() || !refs?.chamber || typeof refs.chamber.getBoundingClientRect !== 'function') {
@@ -315,7 +309,6 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
     if (!chamberRect || chamberRect.width <= 0 || chamberRect.height <= 0) return false;
 
     const now = performance.now();
-    // Evita sovraffollamento durante uno scrub rapidissimo attraverso molte categorie
     if (now - beadFlightState.lastFlightMs < 85) {
         cancelLightBeadFlight({ hideBeads: true });
         return false;
@@ -324,21 +317,21 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
     cancelLightBeadFlight({ hideBeads: true });
 
     const items = habitatRuntime.wheelItems || [];
-    const dialRect = refs.catWheelDial?.getBoundingClientRect?.();
-    const dialCenterX = dialRect && dialRect.width > 0
-        ? (dialRect.left - chamberRect.left) + dialRect.width * 0.5
-        : chamberRect.width * 0.67;
-    const dialCenterY = dialRect && dialRect.height > 0
-        ? (dialRect.top - chamberRect.top) + dialRect.height * 0.5
-        : chamberRect.height * 0.44;
-    const alignedDotX = dialRect && dialRect.width > 0
-        ? (dialRect.left - chamberRect.left) + Math.max(10, dialRect.width * 0.048)
-        : (dialCenterX - Math.min(92, chamberRect.width * 0.24));
+    const railRect = refs.semDotRail?.getBoundingClientRect?.();
+    const yellowCenter = getElementCenterInChamber(refs.lenses.yellow?.btn, chamberRect);
+    const axisX = yellowCenter
+        ? yellowCenter.x
+        : (railRect && railRect.width > 0
+            ? (railRect.left - chamberRect.left) + railRect.width * 0.5
+            : chamberRect.width * 0.205);
+    const railCenterY = railRect && railRect.height > 0
+        ? (railRect.top - chamberRect.top) + railRect.height * 0.5
+        : (yellowCenter ? yellowCenter.y : chamberRect.height * 0.475);
+
     const { radius, perspective, stepDeg } = getCategoryWheelMetrics();
     const stepDir = nextIdx > prevIdx ? 1 : -1;
-    const sameColorCross = Boolean(prevColor && nextColor && prevColor === nextColor);
 
-    // 1. USCITA (lente semaforo del colore esatto -> bollino categoria precedente che si allontana)
+    // 1. USCITA DRITTA (lente esatta -> bollino categoria uscente lungo l'asse del semaforo)
     if (prevColor && refs.beadOut) {
         const fromLens = getElementCenterInChamber(refs.lenses[prevColor]?.btn, chamberRect);
         const prevItem = items[prevIdx];
@@ -349,14 +342,8 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
             const projScale = perspective / (perspective - z3d);
             const dyFinal = -radius * Math.sin(angleRad) * projScale;
 
-            const curDotPt = getElementCenterInChamber(prevItem.dotEl, chamberRect);
-            const baseX = curDotPt ? curDotPt.x : alignedDotX;
-            const targetX = dialCenterX + (baseX - dialCenterX) * projScale;
-            const targetY = dialCenterY + dyFinal;
-
-            const toDot = { x: targetX, y: targetY };
-            const bowOut = getLensArcBowY(prevColor, chamberRect.height, -stepDir, sameColorCross ? (-stepDir * 12) : 0);
-            const outFrames = buildCurvedBeadKeyframes(fromLens, toDot, { bowY: bowOut, mode: 'out' });
+            const toDot = { x: fromLens.x, y: railCenterY + dyFinal };
+            const outFrames = buildStraightVerticalBeadKeyframes(fromLens, toDot, { mode: 'out' });
 
             if (prevItem.dotEl && Math.abs(prevIdx - nextIdx) === 1) {
                 prevItem.dotEl.classList.add('is-handoff');
@@ -365,25 +352,27 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
                     beadFlightState.outHandoffTimer = null;
                     prevItem.dotEl.classList.remove('is-handoff');
                     beadFlightState.handoffEls.delete(prevItem.dotEl);
-                }, 330);
+                }, 320);
             }
-            launchBeadAnimation(refs.beadOut, prevColor, outFrames, 400);
+            launchBeadAnimation(refs.beadOut, prevColor, outFrames, 390);
         }
     }
 
-    // 2. ENTRATA (bollino categoria selezionata -> lente esatta del semaforo: rosso/giallo/verde)
+    // 2. ENTRATA DRITTA (bollino sull'asse del semaforo -> lente esatta rosso/giallo/verde)
     if (nextColor && refs.beadIn) {
         const toLens = getElementCenterInChamber(refs.lenses[nextColor]?.btn, chamberRect);
         const nextItem = items[nextIdx];
         if (toLens) {
-            let fromDot = (nextItem && !nextItem.hidden)
+            const curDotPt = (nextItem && !nextItem.hidden)
                 ? getElementCenterInChamber(nextItem.dotEl, chamberRect)
                 : null;
-            if (!fromDot) {
-                const fallbackRad = (stepDir * stepDeg * Math.PI) / 180;
-                const fallbackY = dialCenterY + radius * Math.sin(fallbackRad) * 0.88;
-                fromDot = { x: alignedDotX, y: fallbackY };
-            }
+            const fallbackRad = (stepDir * stepDeg * Math.PI) / 180;
+            const fallbackScale = perspective / (perspective - radius * (Math.cos(fallbackRad) - 1));
+            const fallbackY = railCenterY + radius * Math.sin(fallbackRad) * fallbackScale;
+            const fromDot = {
+                x: toLens.x,
+                y: curDotPt ? curDotPt.y : fallbackY
+            };
 
             if (nextItem?.dotEl) {
                 nextItem.dotEl.classList.add('is-handoff');
@@ -392,17 +381,15 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
                     beadFlightState.inHandoffTimer = null;
                     nextItem.dotEl.classList.remove('is-handoff');
                     beadFlightState.handoffEls.delete(nextItem.dotEl);
-                }, 360);
+                }, 350);
             }
 
-            // Spegne subito l'eventuale lente precedente mentre la nuova sfera è in volo
+            // Spegne subito la lente precedente mentre la nuova sfera scende/sale dritta nel semaforo
             applySemaphoreVisuals(refs, null, { isNumeric, isChronoLive: isRunningHere });
 
-            const bowIn = getLensArcBowY(nextColor, chamberRect.height, stepDir, sameColorCross ? (stepDir * 12) : 0);
-            const inFrames = buildCurvedBeadKeyframes(fromDot, toLens, { bowY: bowIn, mode: 'in' });
-            launchBeadAnimation(refs.beadIn, nextColor, inFrames, 380);
+            const inFrames = buildStraightVerticalBeadKeyframes(fromDot, toLens, { mode: 'in' });
+            launchBeadAnimation(refs.beadIn, nextColor, inFrames, 360);
 
-            // Accende la lente esatta (rosso/giallo/verde) proprio all'ingresso della sfera nella cupola
             const targetCatIdx = nextIdx;
             beadFlightState.pendingIgniteCatIdx = targetCatIdx;
             beadFlightState.pendingIgniteColor = nextColor;
@@ -413,7 +400,7 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
                 if (!habitatRuntime.mounted || !habitatRuntime.refs) return;
                 if (appState.activeCategoryIndex !== targetCatIdx) return;
                 applySemaphoreVisuals(habitatRuntime.refs, nextColor, { isNumeric, isChronoLive: isRunningHere });
-            }, 295);
+            }, 275);
 
             return true;
         }
@@ -666,9 +653,14 @@ export function mountHabitatStage(container) {
                     <div class="hab-wash-layer wash-green" id="wash-green"></div>
                 </div>
 
-                <!-- Sfere di luce GPU-only per il passaggio fluido bollino categoria <-> lente semaforo -->
+                <!-- Sfere di luce GPU-only per ingresso/uscita dritta sull'asse del semaforo -->
                 <div class="hab-light-bead" id="hab-bead-in" aria-hidden="true"></div>
                 <div class="hab-light-bead" id="hab-bead-out" aria-hidden="true"></div>
+
+                <!-- Binario verticale bollini allineato sull'asse centrale del semaforo -->
+                <div class="sem-dot-rail" id="sem-dot-rail" aria-hidden="true">
+                    <span class="sem-rail-guide" aria-hidden="true"></span>
+                </div>
 
                 <!-- Cartellone Cronometro Split-Flap (unico display cliccabile e modificabile, centrato sopra il semaforo) -->
                 <div class="hab-time-bar is-hidden" id="hab-time-bar" role="group" aria-label="Cronometro e soglie">
@@ -783,6 +775,7 @@ export function mountHabitatStage(container) {
     habitatRuntime.refs = {
         chamber: document.getElementById('hab-chamber'),
         rightPanel: document.getElementById('hab-right-panel'),
+        semDotRail: document.getElementById('sem-dot-rail'),
         beadIn: document.getElementById('hab-bead-in'),
         beadOut: document.getElementById('hab-bead-out'),
         dayTrack: dayTrackEl,
@@ -939,13 +932,13 @@ function getCategoryWheelMetrics() {
     const chW = habitatRuntime.chamberW || 390;
     const chH = habitatRuntime.chamberH || 580;
     const isShort = (chW / Math.max(1, chH)) > 1.15;
-    const dialH = habitatRuntime.dialH || (isShort ? Math.max(88, Math.min(160, chH * 0.54)) : Math.max(168, Math.min(480, chH * 0.65)));
-    const radius = isShort ? Math.max(54, dialH * 0.52) : Math.max(105, dialH * 0.58);
+    const dialH = habitatRuntime.dialH || (isShort ? Math.max(88, Math.min(160, chH * 0.54)) : Math.max(184, Math.min(496, chH * 0.68)));
+    const radius = isShort ? Math.max(54, dialH * 0.52) : Math.max(115, dialH * 0.60);
     const perspective = radius * 2.15;
-    const stepDeg = isShort ? 44 : 34;
-    const maxAngleDeg = isShort ? 76 : 86;
+    const stepDeg = isShort ? 44 : 38;
+    const maxAngleDeg = isShort ? 76 : 88;
     const stepRad = (stepDeg * Math.PI) / 180;
-    const slotSpan = Math.max(54, Math.min(118, radius * stepRad * 0.84));
+    const slotSpan = Math.max(54, Math.min(128, radius * stepRad * 0.82));
     return { chW, chH, dialH, isShort, radius, perspective, stepDeg, maxAngleDeg, slotSpan };
 }
 
@@ -988,6 +981,10 @@ function renderCategoryWheelFrame() {
                 el.style.opacity = '0';
                 el.style.visibility = 'hidden';
                 el.style.pointerEvents = 'none';
+                if (dotEl) {
+                    dotEl.style.opacity = '0.000';
+                    item.dotOpacityStr = '0.000';
+                }
                 item.hidden = true;
             }
             continue;
@@ -995,7 +992,11 @@ function renderCategoryWheelFrame() {
 
         const rad = (angleDeg * Math.PI) / 180;
         const cosA = Math.max(0, Math.cos(rad));
+        const sinA = Math.sin(rad);
         const absD = Math.abs(delta);
+        const z3d = radius * (cosA - 1);
+        const projScale = perspective / (perspective - z3d);
+        const dyPx = -radius * sinA * projScale;
 
         // Attenuazione ottica cilindrica: centro pieno (1.0), adiacenti nitidi (±1), bordo curvo visibile (±2)
         const horizonFade = absAngle > fadeStart
@@ -1005,16 +1006,16 @@ function renderCategoryWheelFrame() {
         const metaOpacity = Math.max(0, 1 - absD * 2.2);
         const zLayer = 10 - Math.min(9, Math.round(absD * 3));
 
-        // Pallino di stato visibile solo sulle categorie adiacenti sopra/sotto (mai su quella centrale)
+        // Bollino sul binario del semaforo: sparisce esattamente al bordo del semaforo (absD ~0.62) e riappare pulito a ±1
         let dotOpacity = 0;
         if (item.dotColor) {
-            if (absD > 0.42 && absD < 1.65) {
-                if (absD < 0.78) {
-                    dotOpacity = (absD - 0.42) / 0.36;
-                } else if (absD <= 1.25) {
+            if (absD > 0.62 && absD < 1.55) {
+                if (absD < 0.84) {
+                    dotOpacity = (absD - 0.62) / 0.22;
+                } else if (absD <= 1.22) {
                     dotOpacity = 1;
                 } else {
-                    dotOpacity = (1.65 - absD) / 0.40;
+                    dotOpacity = (1.55 - absD) / 0.33;
                 }
             }
         }
@@ -1050,6 +1051,8 @@ function renderCategoryWheelFrame() {
             metaEl.style.opacity = metaOpacity.toFixed(3);
         }
         if (dotEl) {
+            const dotScale = Math.max(0.76, Math.min(1, projScale));
+            dotEl.style.transform = `translate3d(-50%, calc(-50% + ${dyPx.toFixed(1)}px), 0) scale(${dotScale.toFixed(3)})`;
             const dotOpStr = dotOpacity.toFixed(3);
             if (item.dotOpacityStr !== dotOpStr) {
                 dotEl.style.opacity = dotOpStr;
@@ -1989,6 +1992,9 @@ export function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = 
                     <span class="cat-wheel-meta">Tocca per aggiungere</span>
                 </button>
             `;
+            if (refs.semDotRail) {
+                refs.semDotRail.innerHTML = '<span class="sem-rail-guide" aria-hidden="true"></span>';
+            }
         }
         refs.timeBar?.classList.add('is-hidden');
         refs.chronoFloorDock?.classList.add('is-retracted');
@@ -1998,7 +2004,7 @@ export function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = 
 
     const activeEntry = getEntry(dateStr, activeCat.id);
 
-    // 3. SELETTORE CILINDRICO 3D CATEGORIE SULLA DESTRA (DOM COSTRUITO SOLO SE CAMBIA LA LISTA)
+    // 3. SELETTORE CILINDRICO 3D CATEGORIE SULLA DESTRA + BINARIO BOLLINI CENTRALE AL SEMAFORO
     const listSig = cats.map(c => `${c.id}|${c.name}|${c.type}|${c.frequency}`).join(';;');
     const rebuiltWheel = listSig !== habitatRuntime.wheelListSig;
     if (rebuiltWheel && refs.catWheelDial) {
@@ -2016,7 +2022,6 @@ export function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = 
             return `
             <button type="button" class="cat-wheel-item" data-cat-idx="${idx}" role="option" aria-selected="false">
                 <span class="cat-wheel-title-wrap">
-                    <span class="cat-wheel-status-dot" aria-hidden="true"></span>
                     <span class="cat-wheel-title${lenCls}">${escapeHtml(c.name)}</span>
                 </span>
                 <span class="cat-wheel-meta">
@@ -2026,10 +2031,20 @@ export function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = 
             </button>
         `;
         }).join('');
-        habitatRuntime.wheelItems = Array.from(refs.catWheelDial.querySelectorAll('.cat-wheel-item')).map(el => ({
+
+        if (refs.semDotRail) {
+            refs.semDotRail.innerHTML =
+                '<span class="sem-rail-guide" aria-hidden="true"></span>' +
+                cats.map((_, idx) => `<span class="cat-wheel-status-dot" data-dot-idx="${idx}" aria-hidden="true"></span>`).join('');
+        }
+        const railDots = refs.semDotRail
+            ? Array.from(refs.semDotRail.querySelectorAll('.cat-wheel-status-dot'))
+            : [];
+
+        habitatRuntime.wheelItems = Array.from(refs.catWheelDial.querySelectorAll('.cat-wheel-item')).map((el, idx) => ({
             el,
             metaEl: el.querySelector('.cat-wheel-meta'),
-            dotEl: el.querySelector('.cat-wheel-status-dot'),
+            dotEl: railDots[idx] || null,
             dotColor: '',
             dotOpacityStr: '',
             hidden: false,

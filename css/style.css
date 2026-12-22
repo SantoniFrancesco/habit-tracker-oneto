@@ -965,6 +965,42 @@ button {
 .hab-wash-layer.is-on { opacity: 0.24; }
 [data-theme="dark"] .hab-wash-layer.is-on { opacity: 0.32; }
 
+/* Sfere di luce GPU-only per trasferimento fluido bollino categoria <-> lente semaforo */
+.hab-light-bead {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: clamp(6.5px, 2cqw, 8.5px);
+    height: clamp(6.5px, 2cqw, 8.5px);
+    margin-left: calc(clamp(6.5px, 2cqw, 8.5px) * -0.5);
+    margin-top: calc(clamp(6.5px, 2cqw, 8.5px) * -0.5);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 18;
+    opacity: 0;
+    visibility: hidden;
+    will-change: transform, opacity;
+}
+
+.hab-light-bead.is-active {
+    visibility: visible;
+}
+
+.hab-light-bead.red {
+    background: radial-gradient(circle at 42% 40%, #F4C4BB 0%, var(--sem-red) 62%, #9B4338 100%);
+    box-shadow: 0 0 11px var(--sem-red-glow), 0 0 3px rgba(244, 196, 187, 0.55);
+}
+
+.hab-light-bead.yellow {
+    background: radial-gradient(circle at 42% 40%, #FDEBB5 0%, var(--sem-yellow) 62%, #AE7C20 100%);
+    box-shadow: 0 0 11px var(--sem-yellow-glow), 0 0 3px rgba(253, 235, 181, 0.55);
+}
+
+.hab-light-bead.green {
+    background: radial-gradient(circle at 42% 40%, #BFF4DA 0%, var(--sem-green) 62%, #2B7753 100%);
+    box-shadow: 0 0 11px var(--sem-green-glow), 0 0 3px rgba(191, 244, 218, 0.55);
+}
+
 /* === CARTELLONE CRONOMETRO CENTRATO SOPRA IL SEMAFORO (SOLO CATEGORIE A TEMPO) === */
 .hab-time-bar {
     position: absolute;
@@ -1584,6 +1620,12 @@ button {
     background: transparent;
     opacity: 0;
     pointer-events: none;
+    transition: opacity 110ms var(--ease-smooth);
+}
+
+.cat-wheel-status-dot.is-handoff {
+    opacity: 0 !important;
+    transition: none;
 }
 
 .cat-wheel-status-dot.red { background: var(--sem-red); }
@@ -2032,6 +2074,8 @@ button {
     .lens-lit,
     .lens-bloom,
     .hab-wash-layer,
+    .hab-light-bead,
+    .cat-wheel-status-dot,
     .cat-wheel-needle,
     .chrono-floor-deck,
     .chrono-key-cap {

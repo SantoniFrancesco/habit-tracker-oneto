@@ -203,6 +203,8 @@ const beadFlightState = {
     lastSemColor: null,
     lastFlightMs: 0,
     igniteTimer: null,
+    pendingIgniteCatIdx: -1,
+    pendingIgniteColor: null,
     outHandoffTimer: null,
     inHandoffTimer: null,
     handoffEls: new Set()
@@ -222,6 +224,8 @@ function clearBeadHandoffs() {
 function cancelLightBeadFlight({ hideBeads = true } = {}) {
     clearTimeout(beadFlightState.igniteTimer);
     beadFlightState.igniteTimer = null;
+    beadFlightState.pendingIgniteCatIdx = -1;
+    beadFlightState.pendingIgniteColor = null;
     clearBeadHandoffs();
     if (hideBeads && habitatRuntime.refs) {
         const { beadIn, beadOut } = habitatRuntime.refs;
@@ -249,11 +253,11 @@ function getElementCenterInChamber(el, chamberRect) {
 function buildCurvedBeadKeyframes(fromPt, toPt, { bowY = 0, mode = 'in' } = {}) {
     const midX = (fromPt.x + toPt.x) * 0.5;
     const midY = (fromPt.y + toPt.y) * 0.5 + bowY;
-    const stops = [0, 0.16, 0.36, 0.58, 0.78, 0.91, 1];
-    const inScale = [1.0, 1.14, 1.24, 1.36, 1.62, 2.08, 2.35];
-    const inOp    = [0.94, 1.0, 1.0, 0.98, 0.88, 0.42, 0];
-    const outScale = [2.05, 1.52, 1.24, 1.12, 1.04, 1.0, 0.92];
-    const outOp    = [0.18, 0.92, 1.0, 0.98, 0.94, 0.84, 0];
+    const stops = [0, 0.16, 0.38, 0.62, 0.82, 0.93, 1];
+    const inScale = [1.0, 1.18, 1.30, 1.42, 1.65, 2.05, 2.35];
+    const inOp    = [0.96, 1.0, 1.0, 1.0, 0.96, 0.55, 0];
+    const outScale = [2.10, 1.58, 1.28, 1.15, 1.06, 1.0, 0.92];
+    const outOp    = [0.28, 0.96, 1.0, 1.0, 0.96, 0.88, 0];
 
     return stops.map((t, idx) => {
         const inv = 1 - t;
@@ -275,7 +279,7 @@ function launchBeadAnimation(beadEl, color, keyframes, duration) {
     beadEl.classList.add(color, 'is-active');
     const anim = playSmoothAnim(beadEl, keyframes, {
         duration,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        easing: 'cubic-bezier(0.35, 0.04, 0.22, 1)',
         fill: 'forwards'
     });
     if (anim) {
@@ -287,10 +291,18 @@ function launchBeadAnimation(beadEl, color, keyframes, duration) {
     return anim;
 }
 
+function getLensArcBowY(color, chamberH, fallbackDir, separateOffset = 0) {
+    const amp = Math.min(24, chamberH * 0.038);
+    if (color === 'red') return -amp + separateOffset;
+    if (color === 'green') return amp + separateOffset;
+    return fallbackDir * Math.min(12, chamberH * 0.02) + separateOffset;
+}
+
 /**
  * Coreografia fluida della luce tra bollino della categoria sulla ruota e lente del semaforo:
- * - Quando selezioni una categoria con stato, il suo bollino si stacca e fluisce nella lente corrispondente accendendola.
- * - Quando lasci una categoria accesa, la luce esce dalla lente e si posa esattamente nel bollino della categoria uscente.
+ * - Rosso -> lente rossa (alto), Giallo -> lente gialla (centro), Verde -> lente verde (basso).
+ * - Quando selezioni una categoria con stato, il bollino si stacca dalla colonna allineata e fluisce nella lente esatta.
+ * - Quando lasci una categoria accesa, la luce esce dalla sua lente e si posa nel bollino della categoria uscente.
  * Restituisce true se l'accensione della lente in ingresso è gestita in modo differito all'arrivo del bollino.
  */
 function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextColor, isNumeric, isRunningHere }) {
@@ -319,15 +331,18 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
     const dialCenterY = dialRect && dialRect.height > 0
         ? (dialRect.top - chamberRect.top) + dialRect.height * 0.5
         : chamberRect.height * 0.44;
+    const alignedDotX = dialRect && dialRect.width > 0
+        ? (dialRect.left - chamberRect.left) + Math.max(10, dialRect.width * 0.048)
+        : (dialCenterX - Math.min(92, chamberRect.width * 0.24));
     const { radius, perspective, stepDeg } = getCategoryWheelMetrics();
     const stepDir = nextIdx > prevIdx ? 1 : -1;
+    const sameColorCross = Boolean(prevColor && nextColor && prevColor === nextColor);
 
-    // 1. USCITA (lente semaforo -> bollino categoria precedente che si allontana)
+    // 1. USCITA (lente semaforo del colore esatto -> bollino categoria precedente che si allontana)
     if (prevColor && refs.beadOut) {
         const fromLens = getElementCenterInChamber(refs.lenses[prevColor]?.btn, chamberRect);
         const prevItem = items[prevIdx];
         if (fromLens && prevItem) {
-            // Proiezione 3D esatta della posizione finale del bollino uscente a ±1 sul cilindro
             const deltaFinal = Math.max(-1, Math.min(1, prevIdx - nextIdx));
             const angleRad = (-deltaFinal * stepDeg * Math.PI) / 180;
             const z3d = radius * (Math.cos(angleRad) - 1);
@@ -335,14 +350,12 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
             const dyFinal = -radius * Math.sin(angleRad) * projScale;
 
             const curDotPt = getElementCenterInChamber(prevItem.dotEl, chamberRect);
-            const targetX = curDotPt
-                ? dialCenterX + (curDotPt.x - dialCenterX) * projScale
-                : (dialCenterX - Math.min(58, chamberRect.width * 0.14));
+            const baseX = curDotPt ? curDotPt.x : alignedDotX;
+            const targetX = dialCenterX + (baseX - dialCenterX) * projScale;
             const targetY = dialCenterY + dyFinal;
 
             const toDot = { x: targetX, y: targetY };
-            // Arco leggero orientato lungo la direzione di uscita per non incrociare il flusso in entrata
-            const bowOut = -stepDir * Math.min(20, chamberRect.height * 0.032);
+            const bowOut = getLensArcBowY(prevColor, chamberRect.height, -stepDir, sameColorCross ? (-stepDir * 12) : 0);
             const outFrames = buildCurvedBeadKeyframes(fromLens, toDot, { bowY: bowOut, mode: 'out' });
 
             if (prevItem.dotEl && Math.abs(prevIdx - nextIdx) === 1) {
@@ -352,13 +365,13 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
                     beadFlightState.outHandoffTimer = null;
                     prevItem.dotEl.classList.remove('is-handoff');
                     beadFlightState.handoffEls.delete(prevItem.dotEl);
-                }, 225);
+                }, 330);
             }
-            launchBeadAnimation(refs.beadOut, prevColor, outFrames, 285);
+            launchBeadAnimation(refs.beadOut, prevColor, outFrames, 400);
         }
     }
 
-    // 2. ENTRATA (bollino categoria selezionata -> lente semaforo corrispondente + accensione fluida)
+    // 2. ENTRATA (bollino categoria selezionata -> lente esatta del semaforo: rosso/giallo/verde)
     if (nextColor && refs.beadIn) {
         const toLens = getElementCenterInChamber(refs.lenses[nextColor]?.btn, chamberRect);
         const nextItem = items[nextIdx];
@@ -367,13 +380,9 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
                 ? getElementCenterInChamber(nextItem.dotEl, chamberRect)
                 : null;
             if (!fromDot) {
-                // Fallback armonioso se si salta da una categoria oltre l'orizzonte (es. dal popover)
                 const fallbackRad = (stepDir * stepDeg * Math.PI) / 180;
                 const fallbackY = dialCenterY + radius * Math.sin(fallbackRad) * 0.88;
-                fromDot = {
-                    x: dialCenterX - Math.min(54, chamberRect.width * 0.13),
-                    y: fallbackY
-                };
+                fromDot = { x: alignedDotX, y: fallbackY };
             }
 
             if (nextItem?.dotEl) {
@@ -383,24 +392,28 @@ function runCategoryLightBeadTransfer({ refs, prevIdx, nextIdx, prevColor, nextC
                     beadFlightState.inHandoffTimer = null;
                     nextItem.dotEl.classList.remove('is-handoff');
                     beadFlightState.handoffEls.delete(nextItem.dotEl);
-                }, 240);
+                }, 360);
             }
 
             // Spegne subito l'eventuale lente precedente mentre la nuova sfera è in volo
             applySemaphoreVisuals(refs, null, { isNumeric, isChronoLive: isRunningHere });
 
-            const bowIn = stepDir * Math.min(18, chamberRect.height * 0.028);
+            const bowIn = getLensArcBowY(nextColor, chamberRect.height, stepDir, sameColorCross ? (stepDir * 12) : 0);
             const inFrames = buildCurvedBeadKeyframes(fromDot, toLens, { bowY: bowIn, mode: 'in' });
-            launchBeadAnimation(refs.beadIn, nextColor, inFrames, 265);
+            launchBeadAnimation(refs.beadIn, nextColor, inFrames, 380);
 
-            // Accende la lente esatta proprio nell'istante in cui il bollino penetra nella cupola di vetro
+            // Accende la lente esatta (rosso/giallo/verde) proprio all'ingresso della sfera nella cupola
             const targetCatIdx = nextIdx;
+            beadFlightState.pendingIgniteCatIdx = targetCatIdx;
+            beadFlightState.pendingIgniteColor = nextColor;
             beadFlightState.igniteTimer = setTimeout(() => {
                 beadFlightState.igniteTimer = null;
+                beadFlightState.pendingIgniteCatIdx = -1;
+                beadFlightState.pendingIgniteColor = null;
                 if (!habitatRuntime.mounted || !habitatRuntime.refs) return;
                 if (appState.activeCategoryIndex !== targetCatIdx) return;
                 applySemaphoreVisuals(habitatRuntime.refs, nextColor, { isNumeric, isChronoLive: isRunningHere });
-            }, 180);
+            }, 295);
 
             return true;
         }
@@ -2089,6 +2102,14 @@ export function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = 
             isNumeric,
             isRunningHere
         });
+    } else if (
+        prevDate === dateStr &&
+        beadFlightState.igniteTimer !== null &&
+        beadFlightState.pendingIgniteCatIdx === nextCatIdx &&
+        beadFlightState.pendingIgniteColor === activeSemColor
+    ) {
+        // Non interrompere la sfera in volo quando onTouchEnd rifinisce lo stesso cambio categoria appena avviato dal drag
+        deferredLensIgnite = true;
     } else {
         cancelLightBeadFlight({ hideBeads: false });
     }

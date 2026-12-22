@@ -970,10 +970,10 @@ button {
     position: absolute;
     left: 0;
     top: 0;
-    width: clamp(6.5px, 2cqw, 8.5px);
-    height: clamp(6.5px, 2cqw, 8.5px);
-    margin-left: calc(clamp(6.5px, 2cqw, 8.5px) * -0.5);
-    margin-top: calc(clamp(6.5px, 2cqw, 8.5px) * -0.5);
+    width: clamp(8px, 2.4cqw, 10.5px);
+    height: clamp(8px, 2.4cqw, 10.5px);
+    margin-left: calc(clamp(8px, 2.4cqw, 10.5px) * -0.5);
+    margin-top: calc(clamp(8px, 2.4cqw, 10.5px) * -0.5);
     border-radius: 50%;
     pointer-events: none;
     z-index: 18;
@@ -987,18 +987,18 @@ button {
 }
 
 .hab-light-bead.red {
-    background: radial-gradient(circle at 42% 40%, #F4C4BB 0%, var(--sem-red) 62%, #9B4338 100%);
-    box-shadow: 0 0 11px var(--sem-red-glow), 0 0 3px rgba(244, 196, 187, 0.55);
+    background: radial-gradient(circle at 42% 40%, #F8D3CC 0%, var(--sem-red) 58%, #9B4338 100%);
+    box-shadow: 0 0 14px var(--sem-red-glow), 0 0 5px var(--sem-red);
 }
 
 .hab-light-bead.yellow {
-    background: radial-gradient(circle at 42% 40%, #FDEBB5 0%, var(--sem-yellow) 62%, #AE7C20 100%);
-    box-shadow: 0 0 11px var(--sem-yellow-glow), 0 0 3px rgba(253, 235, 181, 0.55);
+    background: radial-gradient(circle at 42% 40%, #FFF1C4 0%, var(--sem-yellow) 58%, #AE7C20 100%);
+    box-shadow: 0 0 14px var(--sem-yellow-glow), 0 0 5px var(--sem-yellow);
 }
 
 .hab-light-bead.green {
-    background: radial-gradient(circle at 42% 40%, #BFF4DA 0%, var(--sem-green) 62%, #2B7753 100%);
-    box-shadow: 0 0 11px var(--sem-green-glow), 0 0 3px rgba(191, 244, 218, 0.55);
+    background: radial-gradient(circle at 42% 40%, #CDF8E3 0%, var(--sem-green) 58%, #2B7753 100%);
+    box-shadow: 0 0 14px var(--sem-green-glow), 0 0 5px var(--sem-green);
 }
 
 /* === CARTELLONE CRONOMETRO CENTRATO SOPRA IL SEMAFORO (SOLO CATEGORIE A TEMPO) === */
@@ -1585,7 +1585,7 @@ button {
     transform-origin: 50% 50%;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    padding: 0.4cqh clamp(0.95rem, 5.2%, 1.35rem);
+    padding: 0.4cqh clamp(0.45rem, 3.2%, 0.72rem);
     background: none;
     border: none;
     box-shadow: none;
@@ -1603,24 +1603,26 @@ button {
 
 .cat-wheel-title-wrap {
     position: relative;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
-    max-width: 100%;
+    width: 100%;
+    padding-inline: clamp(1rem, 7.2%, 1.38rem);
 }
 
+/* Tutti i bollini di stato allineati esattamente sulla stessa colonna verticale a sinistra */
 .cat-wheel-status-dot {
     position: absolute;
-    right: calc(100% + clamp(0.42rem, 1.8cqw, 0.65rem));
+    left: clamp(0.15rem, 1.4%, 0.35rem);
     top: 50%;
     transform: translate3d(0, -50%, 0);
-    width: clamp(6.5px, 2cqw, 8.5px);
-    height: clamp(6.5px, 2cqw, 8.5px);
+    width: clamp(7px, 2.1cqw, 9px);
+    height: clamp(7px, 2.1cqw, 9px);
     border-radius: 50%;
     background: transparent;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 110ms var(--ease-smooth);
+    transition: opacity 120ms var(--ease-smooth);
 }
 
 .cat-wheel-status-dot.is-handoff {

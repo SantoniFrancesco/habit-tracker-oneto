@@ -1,0 +1,3103 @@
+/* ============================================================================
+   LAYOUT & COMPONENTI — ONETO
+   Restyling UX/UI: 3D stilizzato, industriale, caldo e coerente.
+   Gerarchia compatta: Topbar -> Mese + Timeline -> Categoria -> Habitat 3D & Semaforo -> Nav
+   ============================================================================ */
+
+*, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background-color: var(--wall-top);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+}
+
+body.mode-habitat {
+    overflow: hidden;
+    touch-action: none;
+}
+
+button, input, select, textarea {
+    font-family: inherit;
+    font-size: 16px;
+    color: inherit;
+    touch-action: manipulation;
+}
+
+button {
+    cursor: pointer;
+    border: none;
+    background: none;
+    padding: 0;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Sfondo esterno attorno al telaio mobile su schermi desktop */
+.app-root {
+    min-height: 100dvh;
+    width: 100%;
+    background-color: var(--wall-top);
+}
+
+@media (min-width: 32.5rem) {
+    html, body {
+        background-color: var(--bg-outer);
+    }
+
+    .app-root {
+        background-color: var(--bg-outer);
+        background-image: radial-gradient(ellipse 80% 70% at 50% 35%, var(--wall-light) 0%, transparent 72%);
+    }
+
+    .app-root.has-shell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: min(2.2dvh, 2.2vw);
+        height: 100dvh;
+        overflow: hidden;
+    }
+}
+
+/* Fix iOS PWA standalone: evita lo spazio vuoto in basso dovuto al bug 100dvh + safe-area */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+    html, body, .app-root {
+        height: 100vh;
+        height: 100%;
+    }
+}
+
+/* Boot Loader */
+.boot-loader {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+}
+
+.boot-spinner {
+    width: 26px;
+    height: 26px;
+    border: 2px solid var(--border-subtle);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ============================================================================
+   CHASSIS PRINCIPALE MOBILE-FIRST & PARETE INDUSTRIALE UNIFICATA
+   La parete modulare e il marciapiede continuo coprono l'intera app
+   (Habitat, Storico e Impostazioni) su layer GPU dedicati (120 FPS).
+   ============================================================================ */
+.app-device-frame {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-canvas);
+    overflow: hidden;
+}
+
+@media (min-width: 32.5rem) {
+    .app-device-frame {
+        position: relative;
+        inset: auto;
+        width: min(92vw, max(20rem, 49.5dvh), 30rem);
+        height: min(95dvh, 57.5rem);
+        border-radius: var(--radius-xl);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-lg);
+        --dock-height: var(--nav-height);
+    }
+}
+
+/* Scudo opaco sulla status bar iOS (elimina l'effetto blur Liquid Glass sopra la timeline) */
+.ios-status-cap {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--safe-top);
+    z-index: 60;
+    pointer-events: none;
+    background-color: var(--wall-top);
+}
+
+.ios-status-cap::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 0.65rem;
+    background: linear-gradient(180deg, var(--wall-top) 0%, transparent 100%);
+}
+
+@media (min-width: 32.5rem) {
+    .ios-status-cap {
+        display: none;
+    }
+}
+
+.app-stage-shell {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    container-type: inline-size;
+    container-name: stage;
+}
+
+/* Parete monolitica continua in cemento architettonico gettato (zero piastrelle, zero fughe)
+   - Luce radente da galleria + sfumatura verticale calda
+   - Layer materico continuo scorrevole in parallasse morbida su GPU pura */
+.app-wall-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    contain: strict;
+    transform: translateZ(0);
+    background-color: var(--bg-canvas);
+    background-image:
+        radial-gradient(ellipse 92% 62% at 24% 14%, var(--wall-light) 0%, transparent 70%),
+        linear-gradient(172deg, var(--wall-top) 0%, var(--wall-bot) 100%);
+}
+
+.wall-concrete-track {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 240%;
+    opacity: 0.18;
+    background-repeat: repeat;
+    background-size: 360px 360px;
+    transform: translate3d(0, 0, 0);
+}
+
+[data-theme="dark"] .wall-concrete-track {
+    opacity: 0.15;
+}
+
+.app-stage-shell.is-gliding .wall-concrete-track,
+.app-stage-shell.is-gliding .sidewalk-floor-track,
+.app-stage-shell.is-gliding .app-views-track,
+.app-stage-shell.is-gliding .sidewalk-active-bar {
+    will-change: transform;
+}
+
+/* ============================================================================
+   MARCIAPIEDE MONOLITICO IN CEMENTO SCORREVOLE & PISTA DEI 3 SPAZI (120 FPS)
+   - Piano calpestabile prospettico in cemento continuo (zero piastrelle o fughe)
+   - Facciata frontale continua in cemento gettato con i 3 menù allineati
+   ============================================================================ */
+.sidewalk-ledge-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--dock-height);
+    height: var(--sidewalk-ledge-h);
+    z-index: 4;
+    pointer-events: none;
+    overflow: hidden;
+    contain: strict;
+    background: var(--sidewalk-top-front);
+    perspective: calc(var(--sidewalk-ledge-h) * 4.453924);
+    perspective-origin: 50% 0%;
+}
+
+.sidewalk-floor-track {
+    position: absolute;
+    left: -100%;
+    bottom: 0;
+    width: 500%;
+    height: 200%;
+    transform-origin: 30% 100%;
+    transform: rotateX(60deg) translate3d(0, 0, 0);
+    background-color: var(--sidewalk-top-front);
+    background-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        var(--wall-light) 18%,
+        transparent 40%,
+        var(--wall-light) 64%,
+        transparent 88%,
+        var(--wall-light) 100%
+    );
+}
+
+.sidewalk-floor-concrete {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.26;
+    background-repeat: repeat;
+    background-size: 300px 300px;
+}
+
+[data-theme="dark"] .sidewalk-floor-concrete {
+    opacity: 0.22;
+}
+
+.sidewalk-ledge-shade {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(180deg, var(--sidewalk-wall-ao) 0%, transparent 34%),
+        linear-gradient(180deg, var(--sidewalk-top-back) 0%, transparent 42%);
+    box-shadow:
+        inset 0 1px 0 var(--sidewalk-seam),
+        inset 0 -1px 0 var(--sidewalk-seam);
+}
+
+.app-views-viewport {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: var(--dock-height);
+    z-index: 8;
+    overflow: hidden;
+}
+
+/* Layer mondo continuo di Oneto sul marciapiede (attraversa Habitat, Storico e Impostazioni) */
+.oneto-world-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: var(--dock-height);
+    z-index: 14;
+    pointer-events: none;
+    overflow: hidden;
+    --oneto-world-size: min(22.5cqw, 12.2dvh);
+}
+
+.app-views-track {
+    display: flex;
+    width: 300%;
+    height: 100%;
+    transform: translate3d(0, 0, 0);
+}
+
+.app-view-pane {
+    width: 33.333333%;
+    height: 100%;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    contain: layout style paint;
+}
+
+.pane-habitat {
+    overflow: hidden;
+}
+
+.pane-scroll {
+    height: calc(100% - var(--sidewalk-ledge-h));
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-x pan-y;
+    padding: calc(4.2cqw + var(--safe-top)) 4cqw clamp(5.5rem, 22cqw, 7.25rem);
+}
+
+/* Facciata frontale continua del marciapiede in cemento gettato (zero fughe a piastrelle) */
+.sidewalk-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--dock-height);
+    z-index: 40;
+    overflow: hidden;
+}
+
+.sidewalk-face-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--sidewalk-face-top) 0%, var(--sidewalk-face-bot) 100%);
+    box-shadow: inset 0 1px 0 var(--sidewalk-seam-hi);
+}
+
+.sidewalk-face-concrete {
+    position: absolute;
+    inset: 0;
+    opacity: 0.22;
+    background-repeat: repeat;
+    background-size: 360px 360px;
+}
+
+[data-theme="dark"] .sidewalk-face-concrete {
+    opacity: 0.18;
+}
+
+/* Indicatore terracotta scorrevole sul bordo smussato della mattonella attiva */
+.sidewalk-active-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 33.3333%;
+    height: 2.5px;
+    z-index: 4;
+    pointer-events: none;
+    display: flex;
+    justify-content: center;
+    transform: translate3d(0, 0, 0);
+}
+
+.sidewalk-active-bar span {
+    width: 36%;
+    max-width: 2.2rem;
+    height: 100%;
+    border-radius: 0 0 2px 2px;
+    background: var(--accent);
+}
+
+.sidewalk-tiles {
+    position: relative;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+}
+
+.sidewalk-tiles:active {
+    cursor: grabbing;
+}
+
+.nav-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    width: 100%;
+    height: 100%;
+    padding-bottom: calc(var(--safe-bottom) * 0.45);
+    color: var(--text-secondary);
+    opacity: 0.72;
+    font-family: var(--font-sans);
+    font-size: clamp(0.6rem, 2.5cqw, 0.72rem);
+    font-weight: 650;
+    letter-spacing: 0.015em;
+    transition: color var(--t-fast) var(--ease-smooth), opacity var(--t-fast) var(--ease-smooth), background var(--t-fast);
+}
+
+.nav-tile svg {
+    width: clamp(1.05rem, 4.4cqw, 1.25rem);
+    height: clamp(1.05rem, 4.4cqw, 1.25rem);
+    transition: transform var(--t-fast) var(--ease-spring);
+}
+
+.nav-tile:active svg {
+    transform: scale(0.92);
+}
+
+.nav-tile.active {
+    color: var(--accent);
+    opacity: 1;
+    background: var(--sidewalk-tile-active);
+}
+
+.nav-tile.active svg {
+    transform: translateY(-1px);
+}
+
+/* ============================================================================
+   SCHERMATA PRINCIPALE: UNICO HABITAT CONTINUO SULLA PARETE INDUSTRIALE
+   1. Timeline -> 2. Split-Flap -> 3. Semaforo 3D SX + Ruota Categorie & Oneto DX
+   ============================================================================ */
+.habitat-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    background: transparent;
+}
+
+/* ----------------------------------------------------------------------------
+   1. INTESTAZIONE MENSILE + TIMELINE GIORNALIERA (SCALA PROPORZIONALE IN cqw/%)
+   Usa cqw (larghezza) così l'apertura della tastiera su mobile non sposta nulla.
+   ---------------------------------------------------------------------------- */
+.timeline-zone {
+    position: relative;
+    z-index: 18;
+    padding: calc(2.4cqw + var(--safe-top)) 0 2cqw;
+    background: transparent;
+    flex-shrink: 0;
+    contain: layout style;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+    .timeline-zone {
+        padding-top: calc(5.2cqw + var(--safe-top));
+    }
+
+    .pane-scroll {
+        padding-top: calc(5.2cqw + var(--safe-top));
+    }
+}
+
+.timeline-month-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 5.2cqw;
+    margin-bottom: 1.2cqw;
+    padding: 0 4%;
+}
+
+.timeline-month-label {
+    font-family: var(--font-mono);
+    font-size: clamp(0.62rem, 2.75cqw, 0.8rem);
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    opacity: 0.88;
+}
+
+.day-jump-today {
+    position: absolute;
+    right: 4%;
+    top: 50%;
+    transform: translateY(-50%);
+    height: clamp(1.25rem, 5.2cqw, 1.5rem);
+    padding: 0 2.2cqw;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: clamp(0.55rem, 2.25cqw, 0.66rem);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: background var(--t-fast), transform var(--t-fast) var(--ease-spring);
+}
+
+.day-jump-today:hover { background: rgba(189, 112, 82, 0.22); }
+.day-jump-today:active { transform: translateY(-50%) scale(0.94); }
+
+/* Finestra timeline leggera (zero mask-image GPU offscreen, fade nativo sui bordi) */
+.timeline-viewport {
+    position: relative;
+    overflow: hidden;
+}
+
+.day-ruler-track {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: 126%;
+    margin-left: -13%;
+    align-items: center;
+    transform: translate3d(0, 0, 0);
+}
+
+.day-slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2cqw;
+    padding: 0.5cqw 0.5%;
+    color: var(--text-secondary);
+    transition: color var(--t-fast), opacity var(--t-fast);
+}
+
+.day-slot:first-child,
+.day-slot:last-child {
+    opacity: 0.24;
+}
+
+.day-slot:active:not(:disabled) {
+    transform: scale(0.94);
+}
+
+.day-slot.is-future {
+    opacity: 0.30;
+    cursor: default;
+}
+
+/* Cornice giorno separata fisicamente dalla fascia puntini di stato in basso */
+.day-slot-frame {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 1cqw;
+    min-width: 11cqw;
+    padding: 1.2cqw 2.2cqw 1cqw;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    line-height: 1;
+    transition: background var(--t-fast), box-shadow var(--t-fast), color var(--t-fast);
+}
+
+.day-slot.is-active .day-slot-frame {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border-radius: var(--radius-pill);
+    box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-sm);
+}
+
+.day-slot-wk {
+    font-size: clamp(0.58rem, 2.5cqw, 0.72rem);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-secondary);
+    opacity: 0.84;
+}
+
+.day-slot.is-active .day-slot-wk {
+    color: var(--accent);
+    opacity: 1;
+    font-weight: 700;
+}
+
+.day-slot-num {
+    font-size: clamp(0.76rem, 3.3cqw, 0.94rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+/* Fascia puntini di stato (su piano separato rispetto al selettore giorno attivo) */
+.day-slot-dot {
+    width: clamp(4px, 1.15cqw, 5.5px);
+    height: clamp(4px, 1.15cqw, 5.5px);
+    border-radius: 50%;
+    background: transparent;
+}
+
+.day-slot-dot.red { background: var(--sem-red); }
+.day-slot-dot.yellow { background: var(--sem-yellow); }
+.day-slot-dot.green { background: var(--sem-green); }
+.day-slot-dot.other { background: var(--border-strong); }
+
+/* ----------------------------------------------------------------------------
+   2. CARTELLONE SPLIT-FLAP 3 RIGHE — PROPORZIONALE IN cqw (ALTEZZA STABILE CON TASTIERA)
+   Presenza materica compatta e allineata alla griglia architettonica della camera.
+   ---------------------------------------------------------------------------- */
+.splitflap-zone {
+    position: relative;
+    z-index: 17;
+    padding: 0.8cqw 6% 1.6cqw;
+    background: transparent;
+    flex-shrink: 0;
+}
+
+.splitflap-housing {
+    position: relative;
+    padding: 2cqw 2.2cqw;
+    border-radius: 2.7cqw;
+    background: linear-gradient(172deg, var(--sf-housing-top) 0%, var(--sf-housing-bot) 100%);
+    border: 1px solid var(--metal-rim);
+    box-shadow:
+        var(--metal-shadow),
+        inset 0 1px 0 var(--metal-spec),
+        inset 0 -2px 5px rgba(0, 0, 0, 0.44);
+    contain: layout style;
+    transition: border-color 180ms var(--ease-smooth);
+}
+
+.splitflap-housing.is-focused {
+    border-color: rgba(189, 112, 82, 0.78);
+}
+
+.splitflap-housing.is-saving::before {
+    content: "";
+    position: absolute;
+    top: 1cqw;
+    right: 3cqw;
+    width: 1cqw;
+    height: 1cqw;
+    min-width: 3.5px;
+    min-height: 3.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.9;
+    pointer-events: none;
+}
+
+.sf-screw {
+    position: absolute;
+    width: clamp(2.5px, 0.8cqw, 4px);
+    height: clamp(2.5px, 0.8cqw, 4px);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(255, 246, 236, 0.40), var(--metal-deep));
+    pointer-events: none;
+}
+
+.sf-screw.tl { top: 1.1cqw; left: 1.25cqw; }
+.sf-screw.tr { top: 1.1cqw; right: 1.25cqw; }
+.sf-screw.bl { bottom: 1.1cqw; left: 1.25cqw; }
+.sf-screw.br { bottom: 1.1cqw; right: 1.25cqw; }
+
+/* 3 righe fisse x 22 colonne proporzionali alla larghezza (zero jump con tastiera) */
+.splitflap-grid {
+    display: grid;
+    grid-template-columns: repeat(22, minmax(0, 1fr));
+    grid-template-rows: repeat(3, clamp(14px, 4.75cqw, 22px));
+    gap: 0.65cqw 0.45cqw;
+    width: 100%;
+    contain: layout style paint;
+    pointer-events: none;
+}
+
+.sf-cell {
+    position: relative;
+    height: 100%;
+    border-radius: 0.55cqw;
+    overflow: hidden;
+    contain: layout style paint;
+    background: var(--sf-cell-bot);
+    box-shadow: inset 0 1px 0 rgba(255, 246, 236, 0.06), 0 1px 1px rgba(0, 0, 0, 0.32);
+    font-family: var(--font-mono);
+    font-size: clamp(8.5px, 2.55cqw, 12.2px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--sf-glyph);
+}
+
+/* Linea orizzontale centrale discreta della cerniera split-flap */
+.sf-cell::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: var(--sf-hinge);
+    z-index: 4;
+    pointer-events: none;
+}
+
+/* Cella vuota/spazio tra parole: incassata e spenta per staccare nettamente le parole */
+.sf-cell.is-empty {
+    background: var(--sf-cell-empty);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
+}
+
+.sf-cell.is-empty .sf-top,
+.sf-cell.is-empty .sf-bot {
+    background: transparent;
+}
+
+.sf-cell.is-empty::after {
+    opacity: 0.45;
+}
+
+.sf-cell.is-placeholder .sf-glyph {
+    color: var(--sf-glyph-muted);
+}
+
+/* Cursore discreto sulla cella attiva durante la digitazione */
+.sf-cell.is-caret::before {
+    content: "";
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: 7%;
+    height: 10%;
+    border-radius: 1px;
+    background: var(--accent);
+    z-index: 5;
+    animation: sfCaretPulse 1.05s steps(2, start) infinite;
+}
+
+@keyframes sfCaretPulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.25; }
+}
+
+.sf-half,
+.sf-leaf {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.sf-top,
+.sf-leaf-top {
+    top: 0;
+    background: var(--sf-cell-top);
+}
+
+.sf-bot,
+.sf-leaf-bot {
+    bottom: 0;
+    background: var(--sf-cell-bot);
+}
+
+.sf-leaf {
+    z-index: 3;
+    visibility: hidden;
+    backface-visibility: hidden;
+}
+
+.sf-cell.is-flipping .sf-leaf {
+    visibility: visible;
+    will-change: transform, opacity;
+}
+
+.sf-leaf-top {
+    transform-origin: center bottom;
+}
+
+.sf-leaf-bot {
+    transform-origin: center top;
+    transform: perspective(220px) rotateX(90deg);
+}
+
+.sf-glyph {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 200%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    user-select: none;
+}
+
+.sf-top .sf-glyph,
+.sf-leaf-top .sf-glyph {
+    top: 0;
+}
+
+.sf-bot .sf-glyph,
+.sf-leaf-bot .sf-glyph {
+    top: -100%;
+}
+
+/* Textarea trasparente nativa (16px anti-zoom iOS, preserva autocorrect, backspace, selezione) */
+.sf-input-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 2cqw 2.5cqw;
+    border: none;
+    outline: none;
+    resize: none;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    font-size: 16px;
+    line-height: 1.2;
+    opacity: 0;
+    z-index: 5;
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+/* Pulsante Fine visibile solo mentre si digita sullo split-flap (chiude tastiera mobile) */
+.sf-done-btn {
+    position: absolute;
+    right: 1.5cqw;
+    bottom: 1.25cqw;
+    z-index: 7;
+    height: clamp(1.1rem, 5cqw, 1.45rem);
+    padding: 0 2cqw;
+    border-radius: 1.2cqw;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: clamp(0.54rem, 2.3cqw, 0.66rem);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(3px);
+    transition: opacity 150ms var(--ease-smooth), transform 170ms var(--ease-spring);
+}
+
+.splitflap-housing.is-focused .sf-done-btn {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+
+/* Pulsante discreto solo se una nota storica supera le 3 righe (nascosto mentre si digita) */
+.sf-overflow-btn {
+    position: absolute;
+    right: 1.5cqw;
+    bottom: 1.25cqw;
+    z-index: 6;
+    width: clamp(1.15rem, 5.4cqw, 1.5rem);
+    height: clamp(1rem, 4.4cqw, 1.25rem);
+    border-radius: 1cqw;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: clamp(0.6rem, 2.7cqw, 0.74rem);
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.splitflap-housing.is-focused .sf-overflow-btn {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* ----------------------------------------------------------------------------
+   3. CAMERA HABITAT 100% PROPORZIONALE (CONTAINER QUERIES cqw / cqh + PERCENTUALI)
+   Si adatta continuamente a qualsiasi risoluzione e orientamento senza pixel fissi.
+   ---------------------------------------------------------------------------- */
+.hab-chamber {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    z-index: 6;
+    overflow: hidden;
+    background: transparent;
+    container-type: size;
+    container-name: chamber;
+
+    /* Sistema di proporzioni unificato e centraggio esatto su asse X e Y:
+       - Centro ottico condiviso (--sem-center-y = 56cqh) tra Semaforo (SX) e Selettore cilindrico 3D (DX)
+       - Il palo si adatta senza distorsioni esattamente tra il semaforo e il pavimento
+       - La ruota 3D occupa l'intera parete destra (60cqw x 65cqh) libera da Oneto e split-flap */
+    --floor-line: calc(var(--sidewalk-ledge-h) * 0.44);
+
+    --sem-w: min(23.5cqw, 19cqh);
+    --sem-h: calc(var(--sem-w) * 2.34);
+    --sem-center-y: 56cqh;
+    --ped-h: max(calc(var(--sem-w) * 0.95), calc(var(--sem-center-y) - var(--sem-h) * 0.50 - var(--floor-line)));
+    --ped-w: calc(var(--sem-w) * 0.72);
+    --sem-left: 9%;
+}
+
+.hab-tech-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.wall-tech-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Bagliore ambientale GPU-only centrato dinamicamente sul semaforo */
+.hab-light-wash {
+    position: absolute;
+    left: calc(var(--sem-left) + var(--sem-w) * 0.5);
+    bottom: var(--sem-center-y);
+    width: calc(var(--sem-w) * 2.6);
+    height: calc(var(--sem-w) * 2.6);
+    transform: translate(-50%, 50%) translateZ(0);
+    pointer-events: none;
+    z-index: 4;
+}
+
+.hab-wash-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 240ms var(--ease-smooth);
+}
+
+.hab-wash-layer.wash-red { background: radial-gradient(circle, var(--sem-red-glow) 0%, transparent 66%); }
+.hab-wash-layer.wash-yellow { background: radial-gradient(circle, var(--sem-yellow-glow) 0%, transparent 66%); }
+.hab-wash-layer.wash-green { background: radial-gradient(circle, var(--sem-green-glow) 0%, transparent 66%); }
+
+.hab-wash-layer.is-on { opacity: 0.24; }
+[data-theme="dark"] .hab-wash-layer.is-on { opacity: 0.32; }
+
+/* === CARTELLONE CRONOMETRO CENTRATO SOPRA IL SEMAFORO (SOLO CATEGORIE A TEMPO) === */
+.hab-time-bar {
+    position: absolute;
+    left: calc(var(--sem-left) + var(--sem-w) * 0.5);
+    bottom: calc(var(--floor-line) + var(--ped-h) + var(--sem-h) + var(--sem-w) * 0.065 + clamp(0.4rem, 1.9cqh, 0.85rem));
+    z-index: 16;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(0.24rem, 0.9cqh, 0.4rem);
+    transform: translate3d(-50%, 0, 0);
+    transition: opacity 200ms var(--ease-smooth), transform 240ms var(--ease-spring);
+}
+
+.hab-time-bar.is-hidden {
+    opacity: 0;
+    transform: translate3d(-50%, -6px, 0);
+    pointer-events: none;
+}
+
+/* Secondo split-flap compatto e cliccabile/modificabile direttamente (MM:SS / HH:MM:SS) */
+.chrono-sf-mount {
+    flex-shrink: 0;
+}
+
+.chrono-sf-housing {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 1.5cqw 2cqw;
+    border-radius: 2.1cqw;
+    background: linear-gradient(172deg, var(--sf-housing-top) 0%, var(--sf-housing-bot) 100%);
+    border: 1px solid var(--metal-rim);
+    box-shadow:
+        6px 9px 18px rgba(44, 33, 25, 0.22),
+        2px 3px 6px rgba(44, 33, 25, 0.14),
+        inset 0 1px 0 var(--metal-spec),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.42);
+    contain: layout style;
+    transition: border-color 180ms var(--ease-smooth);
+}
+
+.chrono-sf-housing.is-running {
+    border-color: rgba(189, 112, 82, 0.68);
+}
+
+.chrono-sf-housing.is-focused {
+    border-color: rgba(189, 112, 82, 0.92);
+}
+
+.chrono-sf-input-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    font-size: 16px;
+    opacity: 0;
+    z-index: 6;
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.chrono-sf-housing.is-focused .chrono-sf-cell[data-chrono-digit="3"]::before {
+    content: "";
+    position: absolute;
+    left: 16%;
+    right: 16%;
+    bottom: 8%;
+    height: 9%;
+    border-radius: 1px;
+    background: var(--accent);
+    z-index: 5;
+    animation: sfCaretPulse 1.05s steps(2, start) infinite;
+}
+
+.chrono-sf-led {
+    position: absolute;
+    top: 0.95cqw;
+    right: 2.1cqw;
+    width: clamp(3.5px, 1.05cqw, 4.5px);
+    height: clamp(3.5px, 1.05cqw, 4.5px);
+    border-radius: 50%;
+    background: rgba(244, 237, 226, 0.20);
+    pointer-events: none;
+    transition: background 180ms var(--ease-smooth), opacity 180ms var(--ease-smooth);
+}
+
+.chrono-sf-housing.is-running .chrono-sf-led {
+    background: var(--accent);
+    box-shadow: 0 0 6px rgba(189, 112, 82, 0.72);
+    animation: chronoLedPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes chronoLedPulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.42; }
+}
+
+.chrono-sf-digits {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55cqw;
+    pointer-events: none;
+}
+
+.chrono-sf-cell {
+    width: clamp(16.5px, 5.1cqw, 22px);
+    height: clamp(22px, 6.9cqw, 30px);
+    border-radius: 0.7cqw;
+    font-size: clamp(11px, 3.6cqw, 15.5px);
+}
+
+.chrono-sf-housing.is-hours .chrono-sf-cell {
+    width: clamp(12.5px, 3.9cqw, 17px);
+    height: clamp(19.5px, 6.0cqw, 26px);
+    font-size: clamp(9.2px, 2.95cqw, 13px);
+}
+
+.chrono-sf-colon {
+    font-family: var(--font-mono);
+    font-size: clamp(10.5px, 3.3cqw, 14px);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--sf-glyph-muted);
+    padding: 0 0.1cqw;
+    user-select: none;
+}
+
+.chrono-sf-housing.is-running .chrono-sf-colon {
+    color: var(--sf-glyph);
+    animation: chronoColonBeat 1s steps(2, start) infinite;
+}
+
+@keyframes chronoColonBeat {
+    0%, 100% { opacity: 0.92; }
+    50%      { opacity: 0.42; }
+}
+
+.chrono-sf-housing .is-hour-slot {
+    display: none;
+}
+
+.chrono-sf-housing.is-hours .is-hour-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Scala soglie live compatta sotto il cartellone cronometro */
+.hab-time-thresholds {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.48rem;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: clamp(0.52rem, min(2.15cqw, 1.75cqh), 0.62rem);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+}
+
+.chrono-th-band {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    opacity: 0.68;
+    transition: opacity 180ms var(--ease-smooth), color 180ms var(--ease-smooth);
+}
+
+.chrono-th-band.is-reached {
+    opacity: 1;
+    color: var(--text-primary);
+    font-weight: 700;
+}
+
+.chrono-th-dot {
+    width: clamp(4.5px, 1.35cqw, 6px);
+    height: clamp(4.5px, 1.35cqw, 6px);
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.chrono-th-dot.red { background: var(--sem-red); }
+.chrono-th-dot.yellow { background: var(--sem-yellow); }
+.chrono-th-dot.green { background: var(--sem-green); }
+
+/* === SEMAFORO 3D SU PALO TORNITO — TUTTE LE MISURE DERIVANO DA --sem-w === */
+.semaphore-tower-anchor {
+    position: absolute;
+    left: var(--sem-left);
+    bottom: var(--floor-line);
+    z-index: 14;
+    display: flex;
+    align-items: flex-end;
+    pointer-events: auto;
+}
+
+.semaphore-head-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Cappuccio metallico 3D superiore scolpito */
+.semaphore-cap {
+    width: calc(var(--sem-w) * 0.50);
+    height: calc(var(--sem-w) * 0.065);
+    margin-bottom: -1px;
+    border-radius: calc(var(--sem-w) * 0.045) calc(var(--sem-w) * 0.045) 1px 1px;
+    background: linear-gradient(90deg, #252220 0%, #443F3C 34%, #57514D 52%, #393431 76%, #24211F 100%);
+    border: 1px solid rgba(255, 248, 240, 0.18);
+    border-bottom: none;
+    box-shadow:
+        4px 3px 8px rgba(42, 31, 24, 0.16),
+        inset 0 1px 0 rgba(255, 248, 240, 0.22);
+    transition: border-color 200ms var(--ease-smooth), box-shadow 200ms var(--ease-smooth);
+}
+
+.semaphore-cap.is-auto {
+    border-color: rgba(189, 112, 82, 0.52);
+}
+
+.semaphore-cap.is-chrono-live {
+    border-color: rgba(189, 112, 82, 0.88);
+    box-shadow:
+        0 -2px 9px rgba(189, 112, 82, 0.42),
+        4px 3px 8px rgba(42, 31, 24, 0.16),
+        inset 0 1px 0 rgba(255, 232, 214, 0.45);
+}
+
+/* Scocca monolitica 3D in alluminio antracite opaco con smusso perimetrale */
+.semaphore-chassis {
+    position: relative;
+    z-index: 3;
+    width: var(--sem-w);
+    height: var(--sem-h);
+    padding: calc(var(--sem-w) * 0.13) calc(var(--sem-w) * 0.10);
+    border-radius: calc(var(--sem-w) * 0.155);
+    background: linear-gradient(156deg, var(--metal-hi) 0%, var(--metal-top) 22%, var(--metal-mid) 62%, var(--metal-deep) 100%);
+    border: 1px solid var(--metal-rim);
+    contain: layout style;
+    transform: translateZ(0);
+    box-shadow:
+        var(--metal-shadow),
+        inset 1px 1px 0 var(--metal-spec),
+        inset -2px -3px 7px rgba(0, 0, 0, 0.52);
+}
+
+/* Sottile piastra frontale incassata sullo chassis */
+.semaphore-chassis::before {
+    content: "";
+    position: absolute;
+    inset: 3.5%;
+    border-radius: calc(var(--sem-w) * 0.12);
+    border: 1px solid rgba(0, 0, 0, 0.32);
+    box-shadow: inset 0 1px 0 rgba(255, 248, 240, 0.10);
+    pointer-events: none;
+}
+
+/* Piedistallo 3D adattivo in altezza (collare & base SVG mai distorti + asta cilindrica fluida) */
+.semaphore-pedestal {
+    position: relative;
+    width: var(--ped-w);
+    height: var(--ped-h);
+    margin-top: -1px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+}
+
+.ped-collar-svg,
+.ped-base-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    flex-shrink: 0;
+    overflow: visible;
+}
+
+.ped-shaft {
+    position: relative;
+    flex: 1;
+    min-height: 6px;
+    width: 22%;
+    margin: -1.5px 0;
+    background: linear-gradient(90deg, #221F1D 0%, #3A3532 22%, #56504C 40%, #3E3936 58%, #282422 84%, #1D1A19 100%);
+    box-shadow:
+        inset 0.6px 0 0 rgba(255, 246, 236, 0.10),
+        inset -0.7px 0 0 rgba(238, 228, 214, 0.14);
+}
+
+.ped-shaft::after {
+    content: "";
+    position: absolute;
+    left: 86%;
+    top: 0;
+    bottom: 0;
+    width: 78%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, rgba(42, 31, 24, 0.20) 0%, transparent 100%);
+    pointer-events: none;
+}
+
+/* Gruppo verticale delle 3 lenti ottiche all'interno della scocca */
+.chassis-lenses {
+    position: absolute;
+    inset: calc(var(--sem-w) * 0.13) calc(var(--sem-w) * 0.10);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--sem-w) * 0.08);
+}
+
+/* In modalità a tempo, le lenti riflettono i target e non sono cliccabili direttamente */
+.semaphore-chassis.is-auto {
+    border-color: rgba(189, 112, 82, 0.36);
+}
+
+.semaphore-chassis.is-auto::after {
+    content: "AUTO";
+    position: absolute;
+    left: 50%;
+    bottom: 2.3%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: clamp(6px, calc(var(--sem-w) * 0.075), 8px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: rgba(244, 237, 226, 0.48);
+    pointer-events: none;
+}
+
+.semaphore-chassis.is-chrono-live::after {
+    color: var(--accent);
+}
+
+.semaphore-chassis.is-auto .tower-lens {
+    cursor: default;
+    pointer-events: none;
+}
+
+.chassis-rivet {
+    position: absolute;
+    width: max(3px, calc(var(--sem-w) * 0.036));
+    height: max(3px, calc(var(--sem-w) * 0.036));
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(255, 246, 236, 0.48), var(--metal-deep));
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.72);
+    pointer-events: none;
+}
+
+.chassis-rivet.tl { top: 3.3%; left: 7.5%; }
+.chassis-rivet.tr { top: 3.3%; right: 7.5%; }
+.chassis-rivet.bl { bottom: 3.3%; left: 7.5%; }
+.chassis-rivet.br { bottom: 3.3%; right: 7.5%; }
+
+/* Lenti ottiche fumé proporzionali a --sem-w */
+.tower-lens-unit {
+    position: relative;
+    width: calc(var(--sem-w) * 0.61);
+    height: calc(var(--sem-w) * 0.61);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lens-bloom {
+    position: absolute;
+    inset: -22%;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity 210ms var(--ease-smooth);
+}
+
+.lens-bloom.bloom-red { background: radial-gradient(circle, rgba(199, 102, 89, 0.44) 0%, rgba(199, 102, 89, 0.12) 52%, transparent 72%); }
+.lens-bloom.bloom-yellow { background: radial-gradient(circle, rgba(219, 169, 72, 0.48) 0%, rgba(219, 169, 72, 0.13) 52%, transparent 72%); }
+.lens-bloom.bloom-green { background: radial-gradient(circle, rgba(76, 159, 120, 0.48) 0%, rgba(76, 159, 120, 0.13) 52%, transparent 72%); }
+
+.tower-lens-unit.is-lit .lens-bloom {
+    opacity: 1;
+}
+
+/* Pozzetto ottico circolare profondo con ghiera smussata */
+.tower-lens-well {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #171413 0%, #24201E 100%);
+    border: 1.5px solid rgba(255, 246, 236, 0.11);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow:
+        inset 0 6px 11px rgba(0, 0, 0, 0.90),
+        inset 0 -2px 4px rgba(255, 246, 236, 0.08),
+        0 1.5px 0 rgba(255, 246, 236, 0.14);
+}
+
+.tower-lens {
+    width: 85%;
+    height: 85%;
+    border-radius: 50%;
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 245, 235, 0.07);
+    transform: scale(1) translateZ(0);
+    transition: transform 130ms var(--ease-spring);
+}
+
+.tower-lens:active {
+    transform: scale(0.92) translateZ(0);
+}
+
+/* SPENTE (cupole in vetro fumé ricco e profondo con riflesso morbido) */
+.tower-lens[data-color="red"] {
+    background: radial-gradient(circle at 46% 52%, #592A27 0%, #371816 56%, #1D0D0C 100%);
+    box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.78), inset 0 -2px 4px rgba(199, 102, 89, 0.18);
+}
+
+.tower-lens[data-color="yellow"] {
+    background: radial-gradient(circle at 46% 52%, #574424 0%, #362914 56%, #1E170B 100%);
+    box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.78), inset 0 -2px 4px rgba(219, 169, 72, 0.18);
+}
+
+.tower-lens[data-color="green"] {
+    background: radial-gradient(circle at 46% 52%, #244434 0%, #162B20 56%, #0C1812 100%);
+    box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.78), inset 0 -2px 4px rgba(76, 159, 120, 0.18);
+}
+
+/* Layer ottico luminoso interno (sfuma solo in opacity -> 120fps puri su GPU) */
+.lens-lit {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 190ms var(--ease-smooth);
+    box-shadow: inset 0 0 11px rgba(252, 248, 242, 0.42), inset 0 5px 8px rgba(0, 0, 0, 0.22);
+}
+
+.tower-lens[data-color="red"] .lens-lit {
+    background: radial-gradient(circle at 48% 50%, #F3BCB2 0%, #C96659 48%, #7F3229 100%);
+}
+
+.tower-lens[data-color="yellow"] .lens-lit {
+    background: radial-gradient(circle at 48% 50%, #FBE6A6 0%, #DBA948 48%, #986917 100%);
+}
+
+.tower-lens[data-color="green"] .lens-lit {
+    background: radial-gradient(circle at 48% 50%, #B4F3D4 0%, #4DA97E 48%, #1E6645 100%);
+}
+
+.tower-lens.active .lens-lit {
+    opacity: 1;
+}
+
+/* Micro-trama Fresnel e riflesso vetro proporzionali (statici, zero animazione) */
+.tower-lens::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-image: radial-gradient(circle, rgba(0, 0, 0, 0.22) 20%, transparent 25%);
+    background-size: 9% 9%;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0.45;
+}
+
+.tower-lens::before {
+    content: "";
+    position: absolute;
+    top: 8%;
+    left: 18%;
+    right: 18%;
+    height: 26%;
+    border-radius: 50%;
+    background: linear-gradient(180deg, rgba(255, 248, 240, 0.18) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 3;
+}
+
+/* === SELETTORE CILINDRICO 3D VERTICALE PROTAGONISTA (SFRUTTA TUTTA LA PARETE DESTRA) === */
+.hab-right-panel {
+    position: absolute;
+    left: calc(var(--sem-left) + var(--sem-w) + 5%);
+    right: 2.5%;
+    bottom: var(--sem-center-y);
+    transform: translateY(50%);
+    height: clamp(10.5rem, 65cqh, 30rem);
+    --drum-slot-half: clamp(2.55rem, 9.2cqh, 3.65rem);
+    z-index: 15;
+    pointer-events: auto;
+}
+
+/* Binari ottici architettonici incisi a tutta larghezza che delimitano la finestra focale (0°) */
+.hab-right-panel::before,
+.hab-right-panel::after {
+    content: "";
+    position: absolute;
+    left: 4%;
+    right: 4%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, var(--border-strong) 18%, var(--border-strong) 82%, transparent 100%);
+    box-shadow: 0 1px 0 var(--wall-seam-hi);
+    opacity: 0.65;
+    pointer-events: none;
+    z-index: 20;
+}
+
+.hab-right-panel::before {
+    top: calc(50% - var(--drum-slot-half));
+}
+
+.hab-right-panel::after {
+    top: calc(50% + var(--drum-slot-half));
+}
+
+/* Tacca di mira verticale terracotta: ancora meccanicamente il semaforo all'abitudine attiva */
+.cat-wheel-needle {
+    position: absolute;
+    left: 0.5%;
+    top: 50%;
+    width: clamp(3px, 0.85cqw, 4px);
+    height: clamp(1.55rem, 6.2cqh, 2.45rem);
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    opacity: 0.92;
+    transform: translate3d(0, -50%, 0);
+    transition: transform 180ms var(--ease-spring), opacity 180ms var(--ease-smooth);
+    pointer-events: none;
+    z-index: 21;
+}
+
+.hab-right-panel.is-spinning .cat-wheel-needle {
+    transform: translate3d(0, -50%, 0) scaleY(1.14);
+    opacity: 1;
+}
+
+/* Finestra delimitata del cilindro 3D (overflow: hidden impedisce invasioni sulle altre aree) */
+.cat-wheel-dial {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: none;
+    border: none;
+    overflow: hidden;
+    contain: layout paint;
+    cursor: grab;
+    touch-action: none;
+}
+
+.cat-wheel-dial:active {
+    cursor: grabbing;
+}
+
+.cat-wheel-item {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    transform-origin: 50% 50%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    padding: 0.4cqh clamp(0.95rem, 5.2%, 1.35rem);
+    background: none;
+    border: none;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55cqh;
+    text-align: center;
+}
+
+.cat-wheel-dial.is-spinning .cat-wheel-item {
+    will-change: transform, opacity;
+}
+
+.cat-wheel-title-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+}
+
+.cat-wheel-status-dot {
+    position: absolute;
+    right: calc(100% + clamp(0.42rem, 1.8cqw, 0.65rem));
+    top: 50%;
+    transform: translate3d(0, -50%, 0);
+    width: clamp(6.5px, 2cqw, 8.5px);
+    height: clamp(6.5px, 2cqw, 8.5px);
+    border-radius: 50%;
+    background: transparent;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cat-wheel-status-dot.red { background: var(--sem-red); }
+.cat-wheel-status-dot.yellow { background: var(--sem-yellow); }
+.cat-wheel-status-dot.green { background: var(--sem-green); }
+
+.cat-wheel-title {
+    max-width: 100%;
+    font-size: clamp(1.5rem, min(8.2cqw, 6.2cqh), 2.45rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.03;
+    color: var(--text-secondary);
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.cat-wheel-title.is-long {
+    font-size: clamp(1.2rem, min(6.2cqw, 4.7cqh), 1.82rem);
+    letter-spacing: -0.025em;
+    line-height: 1.07;
+}
+
+.cat-wheel-title.is-xlong {
+    font-size: clamp(1.02rem, min(5.1cqw, 3.9cqh), 1.48rem);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+}
+
+.cat-wheel-item.is-centered .cat-wheel-title {
+    color: var(--text-primary);
+}
+
+.cat-wheel-meta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.4cqw;
+    font-family: var(--font-mono);
+    font-size: clamp(0.66rem, min(2.75cqw, 2.15cqh), 0.82rem);
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.cat-wheel-meta .cat-code {
+    color: var(--accent);
+}
+
+.cat-wheel-meta .cat-mode-time {
+    color: var(--accent);
+}
+
+/* === PULSANTIERA INDUSTRIALE A 3 TASTI EMERGENTE DAL MARCIAPIEDE (−5 | PLAY/PAUSA | +5) === */
+.chrono-floor-dock {
+    position: absolute;
+    left: 51%;
+    bottom: var(--floor-line);
+    transform: translateX(-50%);
+    z-index: 15;
+    width: clamp(7.2rem, 33cqw, 8.9rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: auto;
+}
+
+.chrono-floor-dock.is-retracted {
+    pointer-events: none;
+}
+
+.chrono-floor-mask {
+    width: 100%;
+    padding: 0.35rem 3px 0;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+}
+
+.chrono-floor-slot {
+    width: 96%;
+    height: 3.5px;
+    margin-top: -1.5px;
+    border-radius: 999px;
+    background: rgba(34, 24, 18, 0.30);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.48), 0 1px 0 var(--sidewalk-seam-hi);
+    opacity: 0.92;
+    transition: opacity 220ms var(--ease-smooth), transform 260ms var(--ease-spring);
+}
+
+.chrono-floor-dock.is-retracted .chrono-floor-slot {
+    opacity: 0;
+    transform: scaleX(0.4);
+}
+
+/* Plinto basso monolitico in alluminio antracite opaco (identico a semaforo & split-flap) */
+.chrono-floor-deck {
+    position: relative;
+    width: 100%;
+    padding: 4px 5px 5px;
+    border-radius: 0.56rem 0.56rem 0.18rem 0.18rem;
+    background: linear-gradient(175deg, var(--metal-hi) 0%, var(--metal-top) 26%, var(--metal-mid) 70%, var(--metal-deep) 100%);
+    border: 1px solid var(--metal-rim);
+    border-bottom: none;
+    box-shadow:
+        6px 5px 14px rgba(34, 24, 18, 0.24),
+        inset 0 1px 0 var(--metal-spec),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.44);
+    display: grid;
+    grid-template-columns: 1fr 1.24fr 1fr;
+    gap: 4px;
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    transition: transform 340ms var(--ease-spring), opacity 200ms var(--ease-smooth);
+}
+
+.chrono-floor-dock.is-retracted .chrono-floor-deck {
+    transform: translate3d(0, 118%, 0);
+    opacity: 0;
+}
+
+.deck-rivet {
+    position: absolute;
+    top: 3px;
+    width: 2.5px;
+    height: 2.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(255, 246, 236, 0.44), var(--metal-deep));
+    pointer-events: none;
+}
+
+.deck-rivet.l { left: 3.5px; }
+.deck-rivet.r { right: 3.5px; }
+
+/* Alloggiamento incassato del singolo tasto meccanico */
+.chrono-key {
+    position: relative;
+    height: clamp(1.85rem, 7.6cqw, 2.2rem);
+    padding: 0 0 2.5px;
+    border-radius: 0.36rem;
+    background: #171413;
+    box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.82),
+        0 1px 0 rgba(255, 246, 236, 0.10);
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    transition: opacity 150ms var(--ease-smooth);
+}
+
+.chrono-key:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+
+/* Cappuccio tattile con corsa fisica verticale pulita (zero deformazioni) */
+.chrono-key-cap {
+    width: 100%;
+    height: 100%;
+    border-radius: 0.32rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate3d(0, 0, 0);
+    transition: transform 110ms var(--ease-spring), background 160ms var(--ease-smooth), box-shadow 160ms var(--ease-smooth);
+}
+
+/* Tasti secondari −5 / +5: grafite antracite satinata con serigrafia crema */
+.chrono-key-step .chrono-key-cap {
+    background: linear-gradient(180deg, #433E3B 0%, #2F2B29 62%, #24211F 100%);
+    border: 1px solid rgba(255, 246, 236, 0.14);
+    box-shadow:
+        0 2px 0 #141211,
+        inset 0 1px 0 rgba(255, 248, 240, 0.22);
+    color: var(--sf-glyph);
+}
+
+.chrono-key-glyph {
+    font-family: var(--font-mono);
+    font-size: clamp(0.62rem, 2.65cqw, 0.74rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+}
+
+/* Tasto centrale Play / Pausa: terracotta opaco industriale (stesso accento dell'app) */
+.chrono-key-play .chrono-key-cap {
+    background: linear-gradient(180deg, #CB7E60 0%, var(--accent) 58%, #96543B 100%);
+    border: 1px solid rgba(255, 242, 232, 0.26);
+    box-shadow:
+        0 2px 0 #5E3120,
+        inset 0 1px 0 rgba(255, 244, 234, 0.38);
+}
+
+.chrono-key-play.is-running .chrono-key-cap {
+    transform: translate3d(0, 1.5px, 0);
+    background: linear-gradient(180deg, #C97A5B 0%, #AF6245 60%, #894932 100%);
+    box-shadow:
+        0 1px 0 #5E3120,
+        0 0 8px rgba(189, 112, 82, 0.34),
+        inset 0 1px 0 rgba(255, 244, 234, 0.30);
+}
+
+.chrono-key:not(:disabled):active .chrono-key-cap,
+.chrono-key.is-pressing .chrono-key-cap {
+    transform: translate3d(0, 2.5px, 0);
+    box-shadow:
+        0 0 0 #141211,
+        inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Simbolo Play ▶ -> Pausa ❚❚ inciso sul tasto centrale */
+.chrono-play-icon {
+    position: relative;
+    display: block;
+    width: 0;
+    height: 0;
+    margin-left: 2px;
+    border-style: solid;
+    border-width: 4.5px 0 4.5px 7.5px;
+    border-color: transparent transparent transparent var(--accent-text);
+    opacity: 0.95;
+}
+
+.chrono-key-play.is-running .chrono-play-icon {
+    margin-left: 0;
+    width: 8px;
+    height: 9px;
+    border: none;
+    border-left: 2.6px solid var(--accent-text);
+    border-right: 2.6px solid var(--accent-text);
+}
+
+/* Adattamento automatico su camere molto basse (smartphone landscape o tastiera aperta) */
+@container chamber (aspect-ratio > 1.15) {
+    .hab-right-panel {
+        bottom: 62cqh;
+        height: clamp(5.5rem, 54cqh, 10rem);
+        --drum-slot-half: clamp(1.5rem, 14.5cqh, 2.1rem);
+    }
+
+    .cat-wheel-title {
+        font-size: clamp(1.08rem, 7.8cqh, 1.5rem);
+    }
+
+    .cat-wheel-title.is-long {
+        font-size: clamp(0.92rem, 6.6cqh, 1.25rem);
+    }
+
+    .cat-wheel-title.is-xlong {
+        font-size: clamp(0.82rem, 5.8cqh, 1.08rem);
+    }
+
+    .cat-wheel-meta {
+        font-size: clamp(0.56rem, 3.8cqh, 0.7rem);
+    }
+
+    .hab-time-bar {
+        bottom: calc(var(--floor-line) + var(--ped-h) + var(--sem-h) + var(--sem-w) * 0.065 + 0.15rem);
+        gap: 0.15rem;
+    }
+
+    .hab-time-thresholds {
+        display: none;
+    }
+
+    .chrono-floor-dock {
+        width: 6.4rem;
+    }
+
+    .chrono-key {
+        height: 1.55rem;
+    }
+}
+
+/* Oneto 3D proporzionale nel mondo continuo del marciapiede (appoggiato su 44% di --sidewalk-ledge-h) */
+.oneto-walker {
+    position: absolute;
+    left: 0;
+    bottom: calc(var(--sidewalk-ledge-h) * 0.44);
+    width: var(--oneto-world-size);
+    height: var(--oneto-world-size);
+    z-index: 14;
+    transform: translate3d(62cqw, 0, 0);
+    --oneto-stride-ms: 420ms;
+    --dodge-sx: 1;
+    --dodge-sy: 1;
+    --dodge-rot: 0deg;
+    contain: layout style;
+    pointer-events: none;
+}
+
+.oneto-walker.is-walking {
+    will-change: transform;
+}
+
+.oneto-walker.is-offscreen {
+    visibility: hidden;
+}
+
+.oneto-dodge {
+    width: 100%;
+    height: 100%;
+    transform-origin: center bottom;
+    transform: scale(var(--dodge-sx, 1), var(--dodge-sy, 1));
+    transition: transform 520ms var(--ease-smooth);
+}
+
+.oneto-walker.is-dodging-crouch .oneto-dodge {
+    will-change: transform;
+}
+
+.oneto-lean {
+    width: 100%;
+    height: 100%;
+    transform-origin: center bottom;
+    transition: transform 740ms var(--ease-smooth);
+}
+
+.oneto-walker.lean-left .oneto-lean { transform: rotate(-1.6deg); }
+.oneto-walker.lean-right .oneto-lean { transform: rotate(1.6deg); }
+.oneto-walker.is-traveling.lean-left .oneto-lean { transform: rotate(-3.2deg); }
+.oneto-walker.is-traveling.lean-right .oneto-lean { transform: rotate(3.2deg); }
+.oneto-walker.is-peeking.lean-left .oneto-lean { transform: rotate(-7.5deg) translateX(-2px); }
+.oneto-walker.is-peeking.lean-right .oneto-lean { transform: rotate(7.5deg) translateX(2px); }
+.oneto-walker.is-dodging-crouch .oneto-lean { transform: rotate(var(--dodge-rot, 2.6deg)); }
+.oneto-walker.is-dodging-edge.dodge-right .oneto-lean { transform: rotate(-8.5deg); }
+.oneto-walker.is-dodging-edge.dodge-left .oneto-lean { transform: rotate(8.5deg); }
+.oneto-walker.posture-shift .oneto-lean { transform: translateY(1px) rotate(1.1deg); }
+
+/* Respirazione GPU-composited sul wrapper HTML (zero repaint vettoriale continuo dell'SVG!) */
+.oneto-sprite-btn {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: auto;
+    transform-origin: center bottom;
+    animation: onetoBreathe 5.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.app-stage-shell.is-gliding .oneto-sprite-btn,
+.oneto-walker.is-offscreen .oneto-sprite-btn {
+    animation-play-state: paused;
+}
+
+.oneto-sprite-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+}
+
+/* --- MICROANIMAZIONI AMBIENTALI FLUIDE (COORDINATE SVG ESATTE, ZERO JITTER SAFARI) --- */
+@keyframes onetoBreathe {
+    0%, 100% { transform: scale3d(1, 1, 1); }
+    50%      { transform: scale3d(1, 1.012, 1); }
+}
+
+.oneto-head-pivot {
+    transform-origin: 92px 116px;
+    transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oneto-pupils {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oneto-cheek {
+    opacity: 0.16;
+    transition: opacity 280ms var(--ease-smooth);
+}
+
+.oneto-smile {
+    transform-origin: 92px 105px;
+    transition: transform 280ms var(--ease-spring);
+}
+
+.oneto-walker.is-happy .oneto-cheek {
+    opacity: 0.44;
+}
+
+.oneto-walker.is-happy .oneto-smile {
+    transform: scale(1.14, 1.28);
+}
+
+.oneto-eye-l { transform-origin: 71px 79px; }
+.oneto-eye-r { transform-origin: 113px 79px; }
+
+.oneto-eye-lid {
+    transform: scaleY(1);
+    transition: transform 78ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.oneto-walker.is-blinking .oneto-eye-lid {
+    transform: scaleY(0.08);
+}
+
+.oneto-ear-left { transform-origin: 54px 62px; }
+.oneto-ear-right { transform-origin: 130px 62px; }
+
+.oneto-leg-l { transform-origin: 71px 132px; }
+.oneto-leg-r { transform-origin: 113px 132px; }
+
+.oneto-walker.is-walking .oneto-body { animation: onetoBob var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.oneto-walker.is-walking .oneto-leg-l { animation: onetoStepL var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.oneto-walker.is-walking .oneto-leg-r { animation: onetoStepR var(--oneto-stride-ms) cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+
+@keyframes onetoBob {
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-2.1px); }
+}
+@keyframes onetoStepL {
+    0%, 100% { transform: rotate(-5.2deg); }
+    50%      { transform: rotate(5.2deg); }
+}
+@keyframes onetoStepR {
+    0%, 100% { transform: rotate(5.2deg); }
+    50%      { transform: rotate(-5.2deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oneto-sprite-btn,
+    .oneto-walker.is-walking .oneto-body,
+    .oneto-walker.is-walking .oneto-leg-l,
+    .oneto-walker.is-walking .oneto-leg-r,
+    .sf-cell.is-caret::before,
+    .chrono-sf-housing.is-running .chrono-sf-led,
+    .chrono-sf-housing.is-running .chrono-sf-colon {
+        animation: none !important;
+    }
+
+    .oneto-walker,
+    .oneto-dodge,
+    .oneto-lean,
+    .oneto-head-pivot,
+    .oneto-pupils,
+    .oneto-cheek,
+    .oneto-smile,
+    .oneto-eye-lid,
+    .lens-lit,
+    .lens-bloom,
+    .hab-wash-layer,
+    .cat-wheel-needle,
+    .chrono-floor-deck,
+    .chrono-key-cap {
+        transition: none !important;
+    }
+}
+
+/* ============================================================================
+   SCHERMATA DI ACCESSO MULTI-PROFILO
+   ============================================================================ */
+.login-screen {
+    min-height: 100dvh;
+    max-width: min(92vw, 26.25rem);
+    margin: 0 auto;
+    padding: calc(4dvh + var(--safe-top)) 5% calc(4dvh + var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.25rem;
+}
+
+.login-hero {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.login-hero .oneto-svg {
+    width: clamp(4.75rem, 24vw, 6.75rem);
+    height: clamp(4.75rem, 24vw, 6.75rem);
+}
+
+.login-hero h1 {
+    margin: 0;
+    font-size: clamp(1.4rem, 5.5vw, 1.7rem);
+    letter-spacing: -0.025em;
+}
+
+.login-hero p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    max-width: min(86vw, 19.5rem);
+}
+
+.profiles-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.65rem;
+}
+
+.profile-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--t-med) var(--ease-spring), border-color var(--t-fast);
+}
+
+.profile-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+.profile-card:active { transform: scale(0.97); }
+.profile-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+.profile-avatar-lg {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.profile-card-name { font-size: 0.96rem; font-weight: 700; }
+
+.status-badge {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+}
+
+.status-badge.new { background: var(--accent-soft); color: var(--accent); }
+
+.auth-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    box-shadow: var(--shadow-md);
+    animation: fadeUp var(--t-med) var(--ease-spring);
+}
+
+.auth-panel h2 { margin: 0 0 6px; font-size: 1.04rem; }
+.auth-panel .auth-subtitle { margin: 0 0 16px; font-size: 0.84rem; color: var(--text-secondary); }
+
+.config-warning {
+    background: rgba(229, 174, 53, 0.14);
+    border: 1px solid rgba(229, 174, 53, 0.4);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    font-size: 0.86rem;
+    color: var(--text-primary);
+}
+
+/* ============================================================================
+   VISTE SECONDARIE (STORICO & IMPOSTAZIONI — COERENTI CON LA PALETTE CALDA)
+   ============================================================================ */
+.subview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.subview-title-group { display: flex; flex-direction: column; gap: 2px; }
+
+.subview-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.subview-title {
+    margin: 0;
+    font-size: 1.18rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+}
+
+.segmented {
+    display: inline-flex;
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    gap: 2px;
+}
+
+.seg-btn {
+    padding: 5px 10px;
+    border-radius: var(--radius-xs);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: all var(--t-fast);
+}
+
+.seg-btn.active { background: var(--accent); color: var(--accent-text); }
+
+/* Grafico Categorie a Tempo (senza card, integrato sulla parete) */
+.chart-section {
+    margin-top: 26px;
+    margin-bottom: 12px;
+}
+
+.hist-section-kicker {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+.chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.chart-select {
+    flex: 1 1 8.5rem;
+    width: auto;
+    max-width: 100%;
+    padding: 0.38rem 0.65rem;
+    font-size: 0.82rem;
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+}
+
+.chart-wrap { position: relative; width: 100%; aspect-ratio: 620 / 220; user-select: none; }
+.chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+
+.chart-tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    padding: 5px 9px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    box-shadow: var(--shadow-md);
+    z-index: 10;
+    transform: translate(-50%, -115%);
+    white-space: nowrap;
+}
+
+.chart-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin-top: 10px;
+    padding-top: 4px;
+}
+
+.chart-stat { text-align: center; }
+.chart-stat-val { font-family: var(--font-mono); font-size: 0.88rem; font-weight: 700; }
+.chart-stat-lbl {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+/* ============================================================================
+   STORICO: GRIGLIA UNIFICATA DI PALLINI SENZA LINEE (7G & MESE) SULLA PARETE
+   Abitudini = Righe (altezza fissa costante, max 2 righe per nomi composti)
+   Giorni cliccabili = Colonne -> apertura diretta nell'Habitat
+   Vista Mese: tutti i 28-31 giorni in una sola schermata senza scroll orizzontale
+   ============================================================================ */
+.hist-section {
+    --hist-name-w: clamp(5.8rem, 30%, 8.2rem);
+    --hist-head-h: 2.5rem;
+    --hist-row-h: 2.15rem;
+    --hist-dot-size: clamp(0.625rem, 2.75cqw, 0.72rem);
+    padding: 2px 0 4px;
+}
+
+/* In vista Mese sfrutta al massimo la larghezza disponibile senza toccare i bordi */
+.hist-section.is-month-section {
+    --hist-name-w: clamp(4.2rem, 19.5cqw, 5.4rem);
+    --hist-head-h: 1.95rem;
+    --hist-row-h: 2.1rem;
+    --hist-dot-size: clamp(6px, 1.8cqw, 7.8px);
+    margin-inline: -1.6cqw;
+}
+
+.hist-month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.hist-month-center {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.hist-month-title {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+}
+
+.hist-month-today {
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.hist-month-arrow {
+    width: 30px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background var(--t-fast), color var(--t-fast), opacity var(--t-fast);
+}
+
+.hist-month-arrow:hover:not(:disabled),
+.hist-month-arrow:active:not(:disabled) {
+    background: var(--bg-subtle);
+    color: var(--accent);
+}
+
+.hist-month-arrow:disabled {
+    opacity: 0.22;
+    cursor: default;
+}
+
+.hist-matrix {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    --m-days: 31;
+}
+
+.hist-names-col {
+    flex: 0 0 var(--hist-name-w);
+    min-width: 0;
+    padding-right: 7px;
+}
+
+.hist-matrix.is-month .hist-names-col {
+    padding-right: 1.6cqw;
+}
+
+.hist-corner-spacer {
+    height: var(--hist-head-h);
+    margin-bottom: 4px;
+}
+
+.hist-habit-name {
+    height: var(--hist-row-h);
+    display: flex;
+    align-items: center;
+    color: var(--text-primary);
+}
+
+.hist-habit-name.is-archived {
+    color: var(--text-muted);
+}
+
+.hist-habit-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.78rem;
+    font-weight: 650;
+    line-height: 1.12;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.hist-matrix.is-month .hist-habit-text {
+    font-size: clamp(0.62rem, 2.75cqw, 0.72rem);
+    line-height: 1.1;
+}
+
+.hist-days-area {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.hist-matrix.is-7d .hist-days-head,
+.hist-matrix.is-7d .hist-dot-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: center;
+}
+
+.hist-matrix.is-month .hist-days-head,
+.hist-matrix.is-month .hist-dot-row {
+    display: grid;
+    grid-template-columns: repeat(var(--m-days), minmax(0, 1fr));
+    align-items: center;
+}
+
+.hist-days-head {
+    height: var(--hist-head-h);
+    margin-bottom: 4px;
+}
+
+.hist-day-btn {
+    position: relative;
+    height: var(--hist-head-h);
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-family: var(--font-mono);
+    line-height: 1.05;
+    transition: background var(--t-fast), transform var(--t-fast) var(--ease-spring);
+}
+
+/* Scala a due livelli (dispari in alto, pari in basso) nella vista Mese: tutti i 31 numeri leggibili senza sovrapposizioni */
+.hist-matrix.is-month .hist-day-btn {
+    border-radius: 3px;
+    overflow: visible;
+    padding: 1px 0 2px;
+}
+
+.hist-matrix.is-month .hist-day-btn.is-odd {
+    justify-content: flex-start;
+}
+
+.hist-matrix.is-month .hist-day-btn.is-even {
+    justify-content: flex-end;
+}
+
+.hist-day-wk {
+    font-size: 0.54rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.hist-day-num {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.hist-matrix.is-month .hist-day-num {
+    font-size: clamp(7.5px, 2.05cqw, 9.2px);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.hist-day-btn:hover:not(:disabled) {
+    background: var(--bg-subtle);
+}
+
+.hist-day-btn:hover:not(:disabled) .hist-day-num {
+    color: var(--accent);
+}
+
+.hist-day-btn:active:not(:disabled) {
+    transform: scale(0.9);
+    background: var(--accent-soft);
+}
+
+.hist-day-btn.is-today {
+    background: var(--accent-soft);
+}
+
+.hist-day-btn.is-today .hist-day-wk,
+.hist-day-btn.is-today .hist-day-num {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+/* In vista Mese evidenzia Oggi direttamente sul numero (nessuna barra verticale invadente) */
+.hist-matrix.is-month .hist-day-btn.is-today {
+    background: transparent;
+}
+
+.hist-matrix.is-month .hist-day-btn.is-today .hist-day-num {
+    background: var(--accent);
+    color: var(--accent-text);
+    padding: 1.5px 3.5px;
+    border-radius: 4px;
+    font-weight: 700;
+}
+
+.hist-day-btn.is-selected:not(.is-today) {
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.hist-matrix.is-month .hist-day-btn.is-selected:not(.is-today) {
+    box-shadow: none;
+}
+
+.hist-matrix.is-month .hist-day-btn.is-selected:not(.is-today) .hist-day-num {
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+    padding: 1px 3px;
+    border-radius: 4px;
+    color: var(--text-primary);
+}
+
+.hist-day-btn.is-future {
+    opacity: 0.32;
+    cursor: default;
+}
+
+.hist-day-btn.has-note::after {
+    content: "";
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 6px;
+    height: 1.5px;
+    border-radius: 2px;
+    background: var(--accent);
+    opacity: 0.72;
+}
+
+.hist-matrix.is-month .hist-day-btn.has-note::after {
+    display: none;
+}
+
+.hist-dot-row {
+    height: var(--hist-row-h);
+}
+
+.hist-dot-slot {
+    height: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hist-dot {
+    width: var(--hist-dot-size);
+    height: var(--hist-dot-size);
+    border-radius: 50%;
+    display: block;
+    flex-shrink: 0;
+}
+
+.hist-dot.green { background: var(--sem-green); box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, 0.14); }
+.hist-dot.yellow { background: var(--sem-yellow); box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, 0.14); }
+.hist-dot.red { background: var(--sem-red); box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, 0.14); }
+.hist-dot.empty { background: var(--hist-dot-empty); }
+.hist-dot.is-future { background: var(--hist-dot-future); }
+
+/* Solo se lo stage stesso è davvero largo (>= 36rem), allinea i numeri su una sola riga */
+@container stage (min-width: 36rem) {
+    .hist-matrix.is-month .hist-day-btn.is-odd,
+    .hist-matrix.is-month .hist-day-btn.is-even {
+        justify-content: center;
+        padding: 0;
+    }
+}
+
+/* Pallini di stato usati nel popover categorie dell'Habitat */
+.table-dot { width: 13px; height: 13px; border-radius: 50%; display: inline-block; }
+.table-dot.red { background: var(--sem-red); }
+.table-dot.yellow { background: var(--sem-yellow); }
+.table-dot.green { background: var(--sem-green); }
+
+/* ============================================================================
+   POPOVER FLUTTUANTE (SCELTA RAPIDA CATEGORIA NELL'HABITAT)
+   ============================================================================ */
+.popover-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(24, 18, 14, 0.34);
+}
+
+.cell-popover {
+    position: fixed;
+    z-index: 85;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 0.85rem 0.95rem;
+    min-width: min(72vw, 14rem);
+    max-width: min(90vw, 19rem);
+    box-shadow: var(--shadow-lg);
+    animation: popIn 0.16s var(--ease-spring);
+}
+
+@keyframes popIn {
+    from { opacity: 0; transform: scale(0.94); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+.popover-title {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+}
+
+.popover-date { font-size: 0.74rem; color: var(--text-muted); margin-bottom: 12px; }
+
+.cat-index-list { display: flex; flex-direction: column; gap: 5px; max-height: min(42dvh, 18rem); overflow-y: auto; }
+
+.cat-index-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    text-align: left;
+    font-size: 0.84rem;
+    transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.cat-index-item.active { border-color: var(--accent); background: var(--accent-soft); }
+
+.cat-index-left { display: flex; align-items: center; min-width: 0; }
+.cat-index-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat-index-val { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary); flex-shrink: 0; }
+
+/* ============================================================================
+   FORM, PULSANTI, MODALI & IMPOSTAZIONI
+   ============================================================================ */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 15px;
+    border-radius: var(--radius-sm);
+    font-weight: 650;
+    font-size: 0.85rem;
+    transition: all var(--t-fast) var(--ease-spring);
+}
+
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-secondary { background: var(--bg-subtle); border: 1px solid var(--border-subtle); color: var(--text-primary); }
+.btn-recessed { background: var(--bg-recessed); border: 1px solid var(--border-subtle); color: var(--text-primary); }
+.btn-recessed:hover { border-color: var(--border-strong); }
+.btn-danger { background: var(--sem-red-soft); border: 1px solid rgba(223, 85, 75, 0.36); color: var(--sem-red); }
+.btn-sm { padding: 7px 12px; font-size: 0.78rem; }
+.btn-block { width: 100%; }
+
+.actions-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+
+.field label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.input, .select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-xs);
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    outline: none;
+}
+
+.input:focus, .select:focus { border-color: var(--accent); }
+
+.note-textarea {
+    width: 100%;
+    min-height: 110px;
+    resize: vertical;
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 11px 12px;
+    outline: none;
+    line-height: 1.48;
+}
+
+.note-textarea:focus { border-color: var(--accent); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.target-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 10px;
+    margin-bottom: 14px;
+    border-radius: var(--radius-xs);
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+}
+
+.target-band {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.target-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.target-dot.red { background: var(--sem-red); }
+.target-dot.yellow { background: var(--sem-yellow); }
+.target-dot.green { background: var(--sem-green); }
+
+/* ============================================================================
+   IMPOSTAZIONI FRAMELESS SULLA PARETE (ZERO CARD, DIVISORI INCASSATI, DRAG & ARCHIVIO)
+   ============================================================================ */
+.settings-section {
+    padding: 4px 0 2px;
+}
+
+.settings-section + .settings-section {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.settings-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.settings-kicker {
+    margin: 0 0 8px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.settings-section-head .settings-kicker {
+    margin-bottom: 0;
+}
+
+.settings-drag-hint {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    opacity: 0.85;
+}
+
+.cat-manage-list {
+    position: relative;
+}
+
+.cat-manage-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--border-subtle);
+    user-select: none;
+    transition: transform 180ms var(--ease-spring), background 140ms var(--ease-smooth), box-shadow 140ms var(--ease-smooth);
+}
+
+.cat-manage-item:last-child { border-bottom: none; }
+
+.cat-manage-list.is-reordering .cat-manage-item {
+    will-change: transform;
+}
+
+.cat-manage-item.is-dragging {
+    z-index: 20;
+    transition: background 120ms, box-shadow 120ms;
+    background: var(--bg-elevated);
+    border-radius: var(--radius-sm);
+    border-bottom-color: transparent;
+    padding-inline: 8px;
+    margin-inline: -6px;
+    box-shadow: var(--shadow-md);
+}
+
+.cat-manage-item.is-archived {
+    opacity: 0.78;
+}
+
+.cat-drag-handle {
+    width: 28px;
+    height: 34px;
+    margin-left: -4px;
+    border-radius: var(--radius-xs);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: grab;
+    touch-action: none;
+    transition: color var(--t-fast), background var(--t-fast);
+}
+
+.cat-drag-handle:hover,
+.cat-drag-handle:focus-visible {
+    color: var(--text-primary);
+    background: var(--bg-subtle);
+    outline: none;
+}
+
+.cat-manage-item.is-dragging .cat-drag-handle {
+    cursor: grabbing;
+    color: var(--accent);
+}
+
+.cat-manage-info { flex: 1; min-width: 0; }
+.cat-manage-title {
+    font-weight: 650;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cat-manage-sub { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); }
+.cat-manage-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+.mini-icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-xs);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.82rem;
+    transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast);
+}
+
+.mini-icon-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.mini-icon-btn.danger:hover { color: var(--sem-red); background: var(--sem-red-soft); border-color: rgba(223, 85, 75, 0.36); }
+
+/* Sezione discreta categorie archiviate */
+.archived-block {
+    margin-top: 10px;
+}
+
+.archived-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    transition: color var(--t-fast), border-color var(--t-fast);
+}
+
+.archived-toggle-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+.archived-chevron {
+    transition: transform 180ms var(--ease-spring);
+}
+
+.archived-toggle-btn.is-open .archived-chevron {
+    transform: rotate(180deg);
+}
+
+.archived-list {
+    margin-top: 6px;
+    padding-left: 8px;
+    border-left: 1.5px solid var(--border-subtle);
+}
+
+.restore-cat-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: var(--radius-xs);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+}
+
+.restore-cat-btn:hover,
+.restore-cat-btn:active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.toggle-row:last-child { border-bottom: none; }
+.toggle-title { font-weight: 650; font-size: 0.88rem; }
+.toggle-sub { font-size: 0.74rem; color: var(--text-muted); }
+
+.settings-account-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0 14px;
+}
+
+.settings-data-actions {
+    padding-top: 2px;
+}
+
+.settings-account-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.profile-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.settings-account-name {
+    font-weight: 650;
+    font-size: 0.88rem;
+    line-height: 1.2;
+}
+
+.settings-account-ver {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--text-muted);
+}
+
+.switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-strong);
+    transition: background var(--t-fast);
+    flex-shrink: 0;
+}
+
+.switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform var(--t-fast) var(--ease-spring);
+}
+
+.switch.on { background: var(--accent); border-color: var(--accent); }
+.switch.on::after { transform: translateX(20px); }
+
+/* Modale */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(24, 18, 14, 0.52);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: min(3.5vw, 1rem);
+}
+
+@media (min-width: 35rem) { .modal-backdrop { align-items: center; } }
+
+.modal-box {
+    width: 100%;
+    max-width: min(94vw, 26.25rem);
+    max-height: 88dvh;
+    overflow-y: auto;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 1.125rem;
+    box-shadow: var(--shadow-lg);
+    animation: fadeUp 0.2s var(--ease-spring);
+}
+
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.modal-header h3 { margin: 0; font-size: 1.02rem; }
+
+/* Toast & Transizioni */
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.toast-container {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--nav-height) + var(--safe-bottom) + var(--sidewalk-ledge-h) + 0.5rem);
+    transform: translateX(-50%);
+    z-index: 110;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.toast {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    padding: 8px 14px;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    box-shadow: var(--shadow-md);
+    animation: fadeUp 0.18s var(--ease-spring);
+}
+
+.error-text { color: var(--sem-red); font-size: 0.82rem; margin: 6px 0 10px; }
+.empty-state { text-align: center; padding: 24px 16px; color: var(--text-secondary); font-size: 0.88rem; }
+.oneto-svg { display: block; overflow: visible; }

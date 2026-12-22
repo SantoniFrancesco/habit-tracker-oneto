@@ -931,6 +931,32 @@ function rubberBandWheelPos(rawPos, maxIdx) {
     return rawPos;
 }
 
+function isSideSingleStepZone(clientX) {
+    const stageEl = habitatRuntime.stageEl;
+    const rect = stageEl?.getBoundingClientRect?.();
+    const width = rect && rect.width > 0 ? rect.width : (habitatRuntime.stageW || window.innerWidth || 390);
+    const left = rect && rect.width > 0 ? rect.left : 0;
+    const relX = (clientX - left) / Math.max(1, width);
+    return relX < 0.25 || relX > 0.75;
+}
+
+function computeSingleStepDragPos(startIdx, rawDy, slotSpan) {
+    const rawDelta = -(rawDy / slotSpan);
+    const absD = Math.abs(rawDelta);
+    const clampedDelta = absD > 0.75
+        ? Math.sign(rawDelta) * (0.75 + Math.tanh((absD - 0.75) * 1.1) * 0.35)
+        : rawDelta;
+    return startIdx + clampedDelta;
+}
+
+function resolveSingleStepTarget(startIdx, rawDy, velY, slotSpan, maxIdx) {
+    const distThresh = Math.max(22, slotSpan * 0.34);
+    const isFlick = Math.abs(velY) > 0.26 && Math.abs(rawDy) >= 14;
+    const moved = Math.abs(rawDy) >= distThresh || isFlick;
+    const step = moved ? (rawDy < 0 ? 1 : -1) : 0;
+    return Math.max(0, Math.min(maxIdx, startIdx + step));
+}
+
 function applyLiveWheelPos(rawPos, liveSwitch = true) {
     const maxIdx = Math.max(0, getActiveCategories().length - 1);
     stopWheelSpring();
@@ -992,10 +1018,12 @@ function bindHabitatStaticEvents() {
         }
     });
 
-    // Drag con mouse direttamente sulla ruota invisibile (desktop)
+    // Drag con mouse direttamente sulla ruota invisibile (desktop: centro libero, lati ±1)
     let mDragActive = false;
     let mStartY = 0;
     let mStartPos = 0;
+    let mStartIdx = 0;
+    let mSingleStep = false;
     let mLastY = 0;
     let mLastTime = 0;
     let mVelY = 0;
@@ -1010,6 +1038,8 @@ function bindHabitatStaticEvents() {
         mLastTime = performance.now();
         mVelY = 0;
         mStartPos = habitatRuntime.wheelPos;
+        mStartIdx = Math.round(habitatRuntime.wheelPos);
+        mSingleStep = isSideSingleStepZone(ev.clientX);
         habitatRuntime.wheelDragActive = true;
         stopWheelSpring();
     };
@@ -1026,7 +1056,10 @@ function bindHabitatStaticEvents() {
         mLastY = ev.clientY;
         mLastTime = now;
         const { slotSpan } = getCategoryWheelMetrics();
-        scheduleWheelDragFrame(mStartPos - (dy / slotSpan), true);
+        const nextPos = mSingleStep
+            ? computeSingleStepDragPos(mStartIdx, dy, slotSpan)
+            : mStartPos - (dy / slotSpan);
+        scheduleWheelDragFrame(nextPos, true);
     };
 
     const onWheelMouseUp = () => {
@@ -1040,8 +1073,14 @@ function bindHabitatStaticEvents() {
             const { slotSpan } = getCategoryWheelMetrics();
             const velIdxPerSec = -(mVelY * 1000) / slotSpan;
             const maxIdx = Math.max(0, getActiveCategories().length - 1);
-            const projected = Math.round(habitatRuntime.wheelPos + Math.max(-2.1, Math.min(2.1, velIdxPerSec * 0.17)));
-            const target = Math.max(0, Math.min(maxIdx, projected));
+            const dy = mLastY - mStartY;
+            let target;
+            if (mSingleStep) {
+                target = resolveSingleStepTarget(mStartIdx, dy, mVelY, slotSpan, maxIdx);
+            } else {
+                const projected = Math.round(habitatRuntime.wheelPos + Math.max(-2.1, Math.min(2.1, velIdxPerSec * 0.17)));
+                target = Math.max(0, Math.min(maxIdx, projected));
+            }
             if (target !== appState.activeCategoryIndex) {
                 const dir = target > appState.activeCategoryIndex ? 1 : -1;
                 appState.activeCategoryIndex = target;
@@ -1050,7 +1089,8 @@ function bindHabitatStaticEvents() {
             } else {
                 updateHabitatStage({ syncWheel: false });
             }
-            spinWheelTo(target, { initialVelocity: Math.max(-11, Math.min(11, velIdxPerSec)) });
+            const velCap = mSingleStep ? 4.5 : 11;
+            spinWheelTo(target, { initialVelocity: Math.max(-velCap, Math.min(velCap, velIdxPerSec)) });
         } else {
             spinWheelTo(appState.activeCategoryIndex);
         }
@@ -1277,7 +1317,7 @@ function bindHabitat2DGestures(stageEl) {
         }
     };
 
-    // --- 1. TOUCH SWIPE (Smartphone: X = giorno, Y = rotazione continua ruota invisibile) ---
+    // --- 1. TOUCH SWIPE (Smartphone: X = giorno, Y = centro ruota libera, lati scatto singolo ±1) ---
     let tStartX = 0;
     let tStartY = 0;
     let tStartTime = 0;
@@ -1285,6 +1325,8 @@ function bindHabitat2DGestures(stageEl) {
     let tLastTime = 0;
     let tVelY = 0;
     let tWheelStartPos = 0;
+    let tWheelStartIdx = 0;
+    let tSingleStep = false;
     let tAxis = null;
     let tRawDx = 0;
     let tRawDy = 0;
@@ -1303,6 +1345,8 @@ function bindHabitat2DGestures(stageEl) {
         tLastTime = tStartTime;
         tVelY = 0;
         tWheelStartPos = habitatRuntime.wheelPos;
+        tWheelStartIdx = Math.round(habitatRuntime.wheelPos);
+        tSingleStep = isSideSingleStepZone(touch.clientX);
         tAxis = null;
         tRawDx = 0;
         tRawDy = 0;
@@ -1325,6 +1369,7 @@ function bindHabitat2DGestures(stageEl) {
             if (tAxis === 'y') {
                 habitatRuntime.wheelDragActive = true;
                 tWheelStartPos = habitatRuntime.wheelPos;
+                tWheelStartIdx = Math.round(habitatRuntime.wheelPos);
                 stopWheelSpring();
                 setWheelSpinning(true);
             }
@@ -1346,7 +1391,10 @@ function bindHabitat2DGestures(stageEl) {
             tLastY = touch.clientY;
             tLastTime = now;
             const { slotSpan } = getCategoryWheelMetrics();
-            scheduleWheelDragFrame(tWheelStartPos - (tRawDy / slotSpan), true);
+            const nextPos = tSingleStep
+                ? computeSingleStepDragPos(tWheelStartIdx, tRawDy, slotSpan)
+                : tWheelStartPos - (tRawDy / slotSpan);
+            scheduleWheelDragFrame(nextPos, true);
         }
     };
 
@@ -1381,13 +1429,18 @@ function bindHabitat2DGestures(stageEl) {
             const { slotSpan } = getCategoryWheelMetrics();
             const maxIdx = Math.max(0, getActiveCategories().length - 1);
             const velIdxPerSec = -(tVelY * 1000) / slotSpan;
-            const flickImpulse = Math.max(-2.1, Math.min(2.1, velIdxPerSec * 0.17));
-            let target = Math.round(habitatRuntime.wheelPos + flickImpulse);
-            // Se gesto veloce breve non ha ancora superato metà scatto ma ha buona velocità
-            if (target === Math.round(tWheelStartPos) && Math.abs(tVelY) > 0.32 && Math.abs(tRawDy) >= 14) {
-                target = Math.round(tWheelStartPos) + (tRawDy < 0 ? 1 : -1);
+            let target;
+            if (tSingleStep) {
+                target = resolveSingleStepTarget(tWheelStartIdx, tRawDy, tVelY, slotSpan, maxIdx);
+            } else {
+                const flickImpulse = Math.max(-2.1, Math.min(2.1, velIdxPerSec * 0.17));
+                target = Math.round(habitatRuntime.wheelPos + flickImpulse);
+                // Se gesto veloce breve non ha ancora superato metà scatto ma ha buona velocità
+                if (target === Math.round(tWheelStartPos) && Math.abs(tVelY) > 0.32 && Math.abs(tRawDy) >= 14) {
+                    target = Math.round(tWheelStartPos) + (tRawDy < 0 ? 1 : -1);
+                }
+                target = Math.max(0, Math.min(maxIdx, target));
             }
-            target = Math.max(0, Math.min(maxIdx, target));
 
             if (target !== appState.activeCategoryIndex) {
                 const dir = target > appState.activeCategoryIndex ? 1 : -1;
@@ -1397,7 +1450,8 @@ function bindHabitat2DGestures(stageEl) {
             } else {
                 updateHabitatStage({ syncWheel: false });
             }
-            spinWheelTo(target, { initialVelocity: Math.max(-11, Math.min(11, velIdxPerSec)) });
+            const velCap = tSingleStep ? 4.5 : 11;
+            spinWheelTo(target, { initialVelocity: Math.max(-velCap, Math.min(velCap, velIdxPerSec)) });
         }
 
         tAxis = null;

@@ -970,17 +970,17 @@ button {
     container-name: chamber;
 
     /* Sistema di proporzioni unificato e centraggio esatto su asse X e Y:
-       - Centro ottico del Semaforo (--sem-center-y) fissato al cuore verticale della camera (53.5cqh)
+       - Centro ottico condiviso (--sem-center-y = 56cqh) tra Semaforo (SX) e Selettore cilindrico 3D (DX)
        - Il palo si adatta senza distorsioni esattamente tra il semaforo e il pavimento
-       - Semaforo (SX) + Selettore cilindrico 3D centrato (DX) sono bilanciati simmetricamente attorno al 50% */
+       - La ruota 3D occupa l'intera parete destra (60cqw x 65cqh) libera da Oneto e split-flap */
     --floor-line: calc(var(--sidewalk-ledge-h) * 0.44);
 
-    --sem-w: min(24.5cqw, 19.5cqh);
+    --sem-w: min(23.5cqw, 19cqh);
     --sem-h: calc(var(--sem-w) * 2.34);
-    --sem-center-y: 53.5cqh;
+    --sem-center-y: 56cqh;
     --ped-h: max(calc(var(--sem-w) * 0.95), calc(var(--sem-center-y) - var(--sem-h) * 0.50 - var(--floor-line)));
     --ped-w: calc(var(--sem-w) * 0.72);
-    --sem-left: 11.5%;
+    --sem-left: 9%;
 }
 
 .hab-tech-layer {
@@ -1525,29 +1525,30 @@ button {
     z-index: 3;
 }
 
-/* === SELETTORE CILINDRICO 3D VERTICALE SIMMETRICO (CENTRATO SULL'ASSE DEL SEMAFORO) === */
+/* === SELETTORE CILINDRICO 3D VERTICALE PROTAGONISTA (SFRUTTA TUTTA LA PARETE DESTRA) === */
 .hab-right-panel {
     position: absolute;
-    left: calc(var(--sem-left) + var(--sem-w) + 5.5%);
-    right: 7.5%;
+    left: calc(var(--sem-left) + var(--sem-w) + 5%);
+    right: 2.5%;
     bottom: var(--sem-center-y);
     transform: translateY(50%);
-    height: clamp(8.2rem, 39cqh, 14rem);
-    --drum-slot-half: clamp(1.75rem, 6.2cqh, 2.35rem);
+    height: clamp(10.5rem, 65cqh, 30rem);
+    --drum-slot-half: clamp(2.55rem, 9.2cqh, 3.65rem);
     z-index: 15;
     pointer-events: auto;
 }
 
-/* Binari ottici sottilissimi e simmetrici che delimitano la finestra focale frontale (0°) */
+/* Binari ottici architettonici incisi a tutta larghezza che delimitano la finestra focale (0°) */
 .hab-right-panel::before,
 .hab-right-panel::after {
     content: "";
     position: absolute;
-    left: 16%;
-    right: 16%;
+    left: 4%;
+    right: 4%;
     height: 1px;
-    background: linear-gradient(90deg, transparent 0%, var(--border-strong) 28%, var(--border-strong) 72%, transparent 100%);
-    opacity: 0.45;
+    background: linear-gradient(90deg, transparent 0%, var(--border-strong) 18%, var(--border-strong) 82%, transparent 100%);
+    box-shadow: 0 1px 0 var(--wall-seam-hi);
+    opacity: 0.65;
     pointer-events: none;
     z-index: 20;
 }
@@ -1558,6 +1559,27 @@ button {
 
 .hab-right-panel::after {
     top: calc(50% + var(--drum-slot-half));
+}
+
+/* Tacca di mira verticale terracotta: ancora meccanicamente il semaforo all'abitudine attiva */
+.cat-wheel-needle {
+    position: absolute;
+    left: 0.5%;
+    top: 50%;
+    width: clamp(3px, 0.85cqw, 4px);
+    height: clamp(1.55rem, 6.2cqh, 2.45rem);
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    opacity: 0.92;
+    transform: translate3d(0, -50%, 0);
+    transition: transform 180ms var(--ease-spring), opacity 180ms var(--ease-smooth);
+    pointer-events: none;
+    z-index: 21;
+}
+
+.hab-right-panel.is-spinning .cat-wheel-needle {
+    transform: translate3d(0, -50%, 0) scaleY(1.14);
+    opacity: 1;
 }
 
 /* Finestra delimitata del cilindro 3D (overflow: hidden impedisce invasioni sulle altre aree) */
@@ -1585,7 +1607,7 @@ button {
     transform-origin: 50% 50%;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    padding: 0.3cqh clamp(0.75rem, 6.5%, 1.05rem);
+    padding: 0.4cqh clamp(0.95rem, 5.2%, 1.35rem);
     background: none;
     border: none;
     box-shadow: none;
@@ -1593,7 +1615,7 @@ button {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.38cqh;
+    gap: 0.55cqh;
     text-align: center;
 }
 
@@ -1611,11 +1633,11 @@ button {
 
 .cat-wheel-status-dot {
     position: absolute;
-    right: calc(100% + 0.36rem);
+    right: calc(100% + clamp(0.42rem, 1.8cqw, 0.65rem));
     top: 50%;
     transform: translate3d(0, -50%, 0);
-    width: clamp(5px, 1.55cqw, 6.5px);
-    height: clamp(5px, 1.55cqw, 6.5px);
+    width: clamp(6.5px, 2cqw, 8.5px);
+    height: clamp(6.5px, 2cqw, 8.5px);
     border-radius: 50%;
     background: transparent;
     opacity: 0;
@@ -1628,10 +1650,10 @@ button {
 
 .cat-wheel-title {
     max-width: 100%;
-    font-size: clamp(1.02rem, min(5.1cqw, 4.1cqh), 1.46rem);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.08;
+    font-size: clamp(1.5rem, min(8.2cqw, 6.2cqh), 2.45rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.03;
     color: var(--text-secondary);
     white-space: normal;
     text-wrap: balance;
@@ -1643,13 +1665,15 @@ button {
 }
 
 .cat-wheel-title.is-long {
-    font-size: clamp(0.88rem, min(4.2cqw, 3.4cqh), 1.2rem);
-    line-height: 1.12;
+    font-size: clamp(1.2rem, min(6.2cqw, 4.7cqh), 1.82rem);
+    letter-spacing: -0.025em;
+    line-height: 1.07;
 }
 
 .cat-wheel-title.is-xlong {
-    font-size: clamp(0.78rem, min(3.65cqw, 2.95cqh), 1.05rem);
-    line-height: 1.14;
+    font-size: clamp(1.02rem, min(5.1cqw, 3.9cqh), 1.48rem);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
 }
 
 .cat-wheel-item.is-centered .cat-wheel-title {
@@ -1660,11 +1684,11 @@ button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 1.2cqw;
+    gap: 1.4cqw;
     font-family: var(--font-mono);
-    font-size: clamp(0.54rem, min(2.25cqw, 1.85cqh), 0.66rem);
+    font-size: clamp(0.66rem, min(2.75cqw, 2.15cqh), 0.82rem);
     font-weight: 600;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
     color: var(--text-secondary);
 }
@@ -1860,8 +1884,25 @@ button {
 /* Adattamento automatico su camere molto basse (smartphone landscape o tastiera aperta) */
 @container chamber (aspect-ratio > 1.15) {
     .hab-right-panel {
-        height: clamp(4.8rem, 48cqh, 7.2rem);
-        --drum-slot-half: 1.35rem;
+        bottom: 62cqh;
+        height: clamp(5.5rem, 54cqh, 10rem);
+        --drum-slot-half: clamp(1.5rem, 14.5cqh, 2.1rem);
+    }
+
+    .cat-wheel-title {
+        font-size: clamp(1.08rem, 7.8cqh, 1.5rem);
+    }
+
+    .cat-wheel-title.is-long {
+        font-size: clamp(0.92rem, 6.6cqh, 1.25rem);
+    }
+
+    .cat-wheel-title.is-xlong {
+        font-size: clamp(0.82rem, 5.8cqh, 1.08rem);
+    }
+
+    .cat-wheel-meta {
+        font-size: clamp(0.56rem, 3.8cqh, 0.7rem);
     }
 
     .hab-time-bar {
@@ -2049,6 +2090,7 @@ button {
     .lens-lit,
     .lens-bloom,
     .hab-wash-layer,
+    .cat-wheel-needle,
     .chrono-floor-deck,
     .chrono-key-cap {
         transition: none !important;

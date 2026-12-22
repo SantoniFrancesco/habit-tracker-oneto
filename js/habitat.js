@@ -488,6 +488,7 @@ export function mountHabitatStage(container) {
 
                 <!-- COLONNA DESTRA: RUOTA INVISIBILE CATEGORIE (ELEMENTO COMPLETAMENTE TRASPARENTE) -->
                 <div class="hab-right-panel" id="hab-right-panel">
+                    <span class="cat-wheel-needle" aria-hidden="true"></span>
                     <div class="cat-wheel-dial" id="cat-wheel-dial" role="listbox" aria-label="Ruota categorie"></div>
                 </div>
 
@@ -546,6 +547,7 @@ export function mountHabitatStage(container) {
 
     habitatRuntime.refs = {
         chamber: document.getElementById('hab-chamber'),
+        rightPanel: document.getElementById('hab-right-panel'),
         dayTrack: dayTrackEl,
         daySlots,
         catWheelDial: document.getElementById('cat-wheel-dial'),
@@ -698,15 +700,15 @@ function syncHabitatMetrics() {
 // ============================================================================
 function getCategoryWheelMetrics() {
     const chW = habitatRuntime.chamberW || 390;
-    const chH = habitatRuntime.chamberH || 560;
+    const chH = habitatRuntime.chamberH || 580;
     const isShort = (chW / Math.max(1, chH)) > 1.15;
-    const dialH = habitatRuntime.dialH || (isShort ? Math.max(76, chH * 0.48) : Math.max(132, Math.min(224, chH * 0.39)));
-    const radius = isShort ? Math.max(52, dialH * 0.64) : Math.max(82, dialH * 0.64);
-    const perspective = radius * 1.95;
-    const stepDeg = isShort ? 48 : 40;
-    const maxAngleDeg = isShort ? 72 : 76;
+    const dialH = habitatRuntime.dialH || (isShort ? Math.max(88, Math.min(160, chH * 0.54)) : Math.max(168, Math.min(480, chH * 0.65)));
+    const radius = isShort ? Math.max(54, dialH * 0.52) : Math.max(105, dialH * 0.58);
+    const perspective = radius * 2.15;
+    const stepDeg = isShort ? 44 : 34;
+    const maxAngleDeg = isShort ? 76 : 86;
     const stepRad = (stepDeg * Math.PI) / 180;
-    const slotSpan = Math.max(44, Math.min(76, radius * stepRad * 0.88));
+    const slotSpan = Math.max(54, Math.min(118, radius * stepRad * 0.84));
     return { chW, chH, dialH, isShort, radius, perspective, stepDeg, maxAngleDeg, slotSpan };
 }
 
@@ -715,6 +717,7 @@ function setWheelSpinning(active) {
     if (habitatRuntime.wheelSpinning === next) return;
     habitatRuntime.wheelSpinning = next;
     habitatRuntime.refs?.catWheelDial?.classList.toggle('is-spinning', next);
+    habitatRuntime.refs?.rightPanel?.classList.toggle('is-spinning', next);
 }
 
 /**
@@ -733,7 +736,8 @@ function renderCategoryWheelFrame() {
     const activeIdx = appState.activeCategoryIndex;
     const pStr = perspective.toFixed(1);
     const rStr = radius.toFixed(1);
-    const fadeStart = maxAngleDeg - 22;
+    const fadeRange = maxAngleDeg > 80 ? 16 : 20;
+    const fadeStart = maxAngleDeg - fadeRange;
 
     for (let i = 0; i < items.length; i++) {
         const item = items[i];
@@ -756,11 +760,11 @@ function renderCategoryWheelFrame() {
         const cosA = Math.max(0, Math.cos(rad));
         const absD = Math.abs(delta);
 
-        // Attenuazione ottica cilindrica simmetrica: massima nitidezza a 0°, svanisce pulita prima dell'orizzonte
+        // Attenuazione ottica cilindrica: centro pieno (1.0), adiacenti nitidi (±1), bordo curvo visibile (±2)
         const horizonFade = absAngle > fadeStart
-            ? Math.max(0, (maxAngleDeg - absAngle) / 22)
+            ? Math.max(0, (maxAngleDeg - absAngle) / fadeRange)
             : 1;
-        const opacity = Math.pow(cosA, 1.9) * (0.64 + 0.36 * Math.pow(cosA, 4)) * horizonFade;
+        const opacity = Math.pow(cosA, 1.25) * (0.55 + 0.45 * Math.pow(cosA, 5)) * horizonFade;
         const metaOpacity = Math.max(0, 1 - absD * 2.2);
         const zLayer = 10 - Math.min(9, Math.round(absD * 3));
 
@@ -1576,8 +1580,8 @@ function animateSlideTransition(axis, dir) {
         const yFrom = dir > 0 ? '18%' : '-18%';
         if (refs.timeBar && !refs.timeBar.classList.contains('is-hidden')) {
             playSmoothAnim(refs.timeBar, [
-                { opacity: 0.25, transform: `translate3d(0, ${yFrom}, 0)` },
-                { opacity: 1,    transform: 'translate3d(0, 0, 0)' }
+                { opacity: 0.25, transform: `translate3d(-50%, ${yFrom}, 0)` },
+                { opacity: 1,    transform: 'translate3d(-50%, 0, 0)' }
             ], { duration: 240, easing: ease });
         }
     } else if (axis === 'x') {
@@ -1709,8 +1713,12 @@ export function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = 
     if (rebuiltWheel && refs.catWheelDial) {
         habitatRuntime.wheelListSig = listSig;
         refs.catWheelDial.innerHTML = cats.map((c, idx) => {
-            const nameLen = (c.name || '').trim().length;
-            const lenCls = nameLen > 22 ? ' is-xlong' : (nameLen > 13 ? ' is-long' : '');
+            const trimmedName = (c.name || '').trim();
+            const nameLen = trimmedName.length;
+            const maxWordLen = trimmedName ? Math.max(...trimmedName.split(/\s+/).map(w => w.length)) : 0;
+            const lenCls = (nameLen > 20 || maxWordLen >= 16)
+                ? ' is-xlong'
+                : ((nameLen > 11 || maxWordLen >= 12) ? ' is-long' : '');
             const modeLabel = c.type === 'numeric'
                 ? 'A tempo'
                 : (c.frequency === 'daily' ? 'Quotidiana' : 'Flessibile');

@@ -36,7 +36,7 @@ import {
 import { playFeedback, playSound } from './audio.js';
 import { deleteEntry, upsertEntry, upsertNote } from './storage.js';
 import { getNumericSemaphoreColor, getNumericThresholds } from './migrations.js';
-import { renderSemaphorePedestalSVG, renderWallTechMarksSVG } from './mascot.js';
+import { renderWallTechMarksSVG } from './mascot.js';
 import { createChronoSplitFlapController, createSplitFlapController } from './splitflap.js';
 import {
     requestOnetoPressChronoButton,
@@ -414,6 +414,8 @@ function applySemaphoreVisuals(refs, activeSemColor, { isNumeric = false, isChro
     refs.chassis?.classList.toggle('is-chrono-live', isChronoLive);
     refs.semCap?.classList.toggle('is-auto', isNumeric);
     refs.semCap?.classList.toggle('is-chrono-live', isChronoLive);
+    refs.semCapBot?.classList.toggle('is-auto', isNumeric);
+    refs.semCapBot?.classList.toggle('is-chrono-live', isChronoLive);
 
     ['red', 'yellow', 'green'].forEach(color => {
         const slot = refs.lenses[color];
@@ -659,7 +661,8 @@ export function mountHabitatStage(container) {
 
                 <!-- Binario verticale bollini allineato sull'asse centrale del semaforo -->
                 <div class="sem-dot-rail" id="sem-dot-rail" aria-hidden="true">
-                    <span class="sem-rail-guide" aria-hidden="true"></span>
+                    <span class="sem-rail-guide top" aria-hidden="true"></span>
+                    <span class="sem-rail-guide bot" aria-hidden="true"></span>
                 </div>
 
                 <!-- Cartellone Cronometro Split-Flap (unico display cliccabile e modificabile, centrato sopra il semaforo) -->
@@ -672,10 +675,10 @@ export function mountHabitatStage(container) {
                     </div>
                 </div>
 
-                <!-- COLONNA SINISTRA: SEMAFORO 3D SEMPRE VISIBILE SU PALO TORNITO CON BASE A PAVIMENTO -->
+                <!-- COLONNA SINISTRA: SEMAFORO 3D MONOLITICO A PARETE (PORTE SUPERIORE E INFERIORE SULL'ASSE) -->
                 <div class="semaphore-tower-anchor" id="semaphore-tower-anchor">
                     <div class="semaphore-head-wrap">
-                        <div class="semaphore-cap" id="semaphore-cap" aria-hidden="true"></div>
+                        <div class="semaphore-cap top" id="semaphore-cap" aria-hidden="true"></div>
                         <div class="semaphore-chassis" id="semaphore-chassis" role="group" aria-label="Semaforo giornaliero">
                             <span class="chassis-rivet tl" aria-hidden="true"></span>
                             <span class="chassis-rivet tr" aria-hidden="true"></span>
@@ -709,7 +712,7 @@ export function mountHabitatStage(container) {
                                 </div>
                             </div>
                         </div>
-                        ${renderSemaphorePedestalSVG()}
+                        <div class="semaphore-cap bot" id="semaphore-cap-bot" aria-hidden="true"></div>
                     </div>
                 </div>
 
@@ -784,6 +787,7 @@ export function mountHabitatStage(container) {
         monthLabel: document.getElementById('timeline-month-label'),
         jumpTodayBtn: document.getElementById('day-jump-today'),
         semCap: document.getElementById('semaphore-cap'),
+        semCapBot: document.getElementById('semaphore-cap-bot'),
         chassis: document.getElementById('semaphore-chassis'),
         timeBar: document.getElementById('hab-time-bar'),
         timeMinus: document.getElementById('hab-time-minus'),
@@ -932,13 +936,13 @@ function getCategoryWheelMetrics() {
     const chW = habitatRuntime.chamberW || 390;
     const chH = habitatRuntime.chamberH || 580;
     const isShort = (chW / Math.max(1, chH)) > 1.15;
-    const dialH = habitatRuntime.dialH || (isShort ? Math.max(88, Math.min(160, chH * 0.54)) : Math.max(184, Math.min(496, chH * 0.68)));
-    const radius = isShort ? Math.max(54, dialH * 0.52) : Math.max(115, dialH * 0.60);
-    const perspective = radius * 2.15;
-    const stepDeg = isShort ? 44 : 38;
+    const dialH = habitatRuntime.dialH || (isShort ? Math.max(96, Math.min(176, chH * 0.58)) : Math.max(195, Math.min(512, chH * 0.72)));
+    const radius = isShort ? Math.max(58, dialH * 0.54) : Math.max(118, dialH * 0.59);
+    const perspective = radius * 2.2;
+    const stepDeg = isShort ? 44 : 39;
     const maxAngleDeg = isShort ? 76 : 88;
     const stepRad = (stepDeg * Math.PI) / 180;
-    const slotSpan = Math.max(54, Math.min(128, radius * stepRad * 0.82));
+    const slotSpan = Math.max(54, Math.min(132, radius * stepRad * 0.82));
     return { chW, chH, dialH, isShort, radius, perspective, stepDeg, maxAngleDeg, slotSpan };
 }
 
@@ -1993,7 +1997,9 @@ export function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = 
                 </button>
             `;
             if (refs.semDotRail) {
-                refs.semDotRail.innerHTML = '<span class="sem-rail-guide" aria-hidden="true"></span>';
+                refs.semDotRail.innerHTML =
+                    '<span class="sem-rail-guide top" aria-hidden="true"></span>' +
+                    '<span class="sem-rail-guide bot" aria-hidden="true"></span>';
             }
         }
         refs.timeBar?.classList.add('is-hidden');
@@ -2034,7 +2040,8 @@ export function updateHabitatStage({ slideAxis = null, slideDir = 0, reaction = 
 
         if (refs.semDotRail) {
             refs.semDotRail.innerHTML =
-                '<span class="sem-rail-guide" aria-hidden="true"></span>' +
+                '<span class="sem-rail-guide top" aria-hidden="true"></span>' +
+                '<span class="sem-rail-guide bot" aria-hidden="true"></span>' +
                 cats.map((_, idx) => `<span class="cat-wheel-status-dot" data-dot-idx="${idx}" aria-hidden="true"></span>`).join('');
         }
         const railDots = refs.semDotRail

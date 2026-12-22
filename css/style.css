@@ -912,16 +912,14 @@ button {
     container-name: chamber;
 
     /* Sistema di proporzioni unificato su asse verticale condiviso (--sem-axis-x):
-       - I bollini di stato delle categorie sopra/sotto scorrono sull'asse centrale del semaforo
-       - Il semaforo (SX) funge da finestra attiva del binario verticale; la ruota tipografica 3D occupa tutta la destra */
+       - Semaforo monolitico sospeso a parete (senza palo) con porte superiore e inferiore sull'asse dei bollini
+       - La faccia attiva della ruota 3D (--drum-slot-half = --sem-h * 0.5) ha esattamente la stessa altezza del semaforo */
     --floor-line: calc(var(--sidewalk-ledge-h) * 0.44);
 
-    --sem-w: min(21cqw, 15.2cqh);
+    --sem-w: min(20.5cqw, 14.8cqh);
     --sem-h: calc(var(--sem-w) * 2.34);
-    --sem-center-y: 54.5cqh;
-    --ped-h: max(calc(var(--sem-w) * 0.95), calc(var(--sem-center-y) - var(--sem-h) * 0.50 - var(--floor-line)));
-    --ped-w: calc(var(--sem-w) * 0.72);
-    --sem-left: 10%;
+    --sem-center-y: 54cqh;
+    --sem-left: 9.5%;
     --sem-axis-x: calc(var(--sem-left) + var(--sem-w) * 0.5);
 }
 
@@ -1001,29 +999,37 @@ button {
     box-shadow: 0 0 15px var(--sem-green-glow), 0 0 5px var(--sem-green);
 }
 
-/* Binario verticale dei bollini centrato esattamente sull'asse del semaforo (sopra cappuccio & lungo il palo) */
+/* Binario verticale dei bollini centrato esattamente sull'asse del semaforo (porte superiore e inferiore) */
 .sem-dot-rail {
     position: absolute;
     left: var(--sem-axis-x);
     bottom: var(--sem-center-y);
     width: clamp(22px, 6.5cqw, 30px);
-    height: clamp(11.5rem, 68cqh, 31rem);
+    height: clamp(12.2rem, 72cqh, 32rem);
     transform: translate3d(-50%, 50%, 0);
     pointer-events: none;
     z-index: 15;
 }
 
-/* Filo a piombo architettonico discretissimo sopra il cappuccio del semaforo */
+/* Fili a piombo architettonici simmetrici sopra e sotto il semaforo sospeso a parete */
 .sem-rail-guide {
     position: absolute;
     left: 50%;
-    bottom: calc(50% + var(--sem-h) * 0.5 + var(--sem-w) * 0.08);
     width: 1px;
-    height: clamp(2rem, 14cqh, 5.2rem);
+    height: clamp(2.1rem, 15cqh, 5.4rem);
     transform: translateX(-50%);
-    background: linear-gradient(0deg, var(--border-strong) 0%, transparent 100%);
-    opacity: 0.42;
+    opacity: 0.44;
     pointer-events: none;
+}
+
+.sem-rail-guide.top {
+    bottom: calc(50% + var(--sem-h) * 0.5 + var(--sem-w) * 0.08);
+    background: linear-gradient(0deg, var(--border-strong) 0%, transparent 100%);
+}
+
+.sem-rail-guide.bot {
+    top: calc(50% + var(--sem-h) * 0.5 + var(--sem-w) * 0.08);
+    background: linear-gradient(180deg, var(--border-strong) 0%, transparent 100%);
 }
 
 /* === CARTELLONE CRONOMETRO CENTRATO SOPRA IL SEMAFORO (SOLO CATEGORIE A TEMPO) === */
@@ -1222,14 +1228,15 @@ button {
 .chrono-th-dot.yellow { background: var(--sem-yellow); }
 .chrono-th-dot.green { background: var(--sem-green); }
 
-/* === SEMAFORO 3D SU PALO TORNITO — TUTTE LE MISURE DERIVANO DA --sem-w === */
+/* === SEMAFORO 3D MONOLITICO A PARETE (SENZA PALO) — TUTTE LE MISURE DERIVANO DA --sem-w === */
 .semaphore-tower-anchor {
     position: absolute;
     left: var(--sem-left);
-    bottom: var(--floor-line);
+    bottom: var(--sem-center-y);
+    transform: translate3d(0, 50%, 0);
     z-index: 14;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     pointer-events: auto;
 }
 
@@ -1240,19 +1247,31 @@ button {
     align-items: center;
 }
 
-/* Cappuccio metallico 3D superiore scolpito */
+/* Porte metalliche 3D simmetriche (superiore e inferiore) per ingresso/uscita dritta dei bollini */
 .semaphore-cap {
-    width: calc(var(--sem-w) * 0.50);
-    height: calc(var(--sem-w) * 0.065);
-    margin-bottom: -1px;
-    border-radius: calc(var(--sem-w) * 0.045) calc(var(--sem-w) * 0.045) 1px 1px;
+    width: calc(var(--sem-w) * 0.48);
+    height: calc(var(--sem-w) * 0.068);
     background: linear-gradient(90deg, #252220 0%, #443F3C 34%, #57514D 52%, #393431 76%, #24211F 100%);
     border: 1px solid rgba(255, 248, 240, 0.18);
+    transition: border-color 200ms var(--ease-smooth), box-shadow 200ms var(--ease-smooth);
+}
+
+.semaphore-cap.top {
+    margin-bottom: -1px;
+    border-radius: calc(var(--sem-w) * 0.045) calc(var(--sem-w) * 0.045) 1px 1px;
     border-bottom: none;
     box-shadow:
         4px 3px 8px rgba(42, 31, 24, 0.16),
         inset 0 1px 0 rgba(255, 248, 240, 0.22);
-    transition: border-color 200ms var(--ease-smooth), box-shadow 200ms var(--ease-smooth);
+}
+
+.semaphore-cap.bot {
+    margin-top: -1px;
+    border-radius: 1px 1px calc(var(--sem-w) * 0.045) calc(var(--sem-w) * 0.045);
+    border-top: none;
+    box-shadow:
+        4px 6px 10px rgba(42, 31, 24, 0.22),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.45);
 }
 
 .semaphore-cap.is-auto {
@@ -1262,9 +1281,9 @@ button {
 .semaphore-cap.is-chrono-live {
     border-color: rgba(189, 112, 82, 0.88);
     box-shadow:
-        0 -2px 9px rgba(189, 112, 82, 0.42),
+        0 0 9px rgba(189, 112, 82, 0.40),
         4px 3px 8px rgba(42, 31, 24, 0.16),
-        inset 0 1px 0 rgba(255, 232, 214, 0.45);
+        inset 0 1px 0 rgba(255, 232, 214, 0.42);
 }
 
 /* Scocca monolitica 3D in alluminio antracite opaco con smusso perimetrale */
@@ -1293,51 +1312,6 @@ button {
     border-radius: calc(var(--sem-w) * 0.12);
     border: 1px solid rgba(0, 0, 0, 0.32);
     box-shadow: inset 0 1px 0 rgba(255, 248, 240, 0.10);
-    pointer-events: none;
-}
-
-/* Piedistallo 3D adattivo in altezza (collare & base SVG mai distorti + asta cilindrica fluida) */
-.semaphore-pedestal {
-    position: relative;
-    width: var(--ped-w);
-    height: var(--ped-h);
-    margin-top: -1px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    pointer-events: none;
-}
-
-.ped-collar-svg,
-.ped-base-svg {
-    width: 100%;
-    height: auto;
-    display: block;
-    flex-shrink: 0;
-    overflow: visible;
-}
-
-.ped-shaft {
-    position: relative;
-    flex: 1;
-    min-height: 6px;
-    width: 22%;
-    margin: -1.5px 0;
-    background: linear-gradient(90deg, #221F1D 0%, #3A3532 22%, #56504C 40%, #3E3936 58%, #282422 84%, #1D1A19 100%);
-    box-shadow:
-        inset 0.6px 0 0 rgba(255, 246, 236, 0.10),
-        inset -0.7px 0 0 rgba(238, 228, 214, 0.14);
-}
-
-.ped-shaft::after {
-    content: "";
-    position: absolute;
-    left: 86%;
-    top: 0;
-    bottom: 0;
-    width: 78%;
-    border-radius: 4px;
-    background: linear-gradient(90deg, rgba(42, 31, 24, 0.20) 0%, transparent 100%);
     pointer-events: none;
 }
 
@@ -1528,30 +1502,30 @@ button {
     z-index: 3;
 }
 
-/* === SELETTORE CILINDRICO 3D VERTICALE PROTAGONISTA (ALLINEATO A SINISTRA VERSO IL SEMAFORO) === */
+/* === SELETTORE CILINDRICO 3D VERTICALE PROTAGONISTA (FACCIA ATTIVA ALTA QUANTO IL SEMAFORO) === */
 .hab-right-panel {
     position: absolute;
-    left: calc(var(--sem-left) + var(--sem-w) + 6.5%);
+    left: calc(var(--sem-left) + var(--sem-w) + 5.5%);
     right: 3%;
     bottom: var(--sem-center-y);
     transform: translateY(50%);
-    height: clamp(11.5rem, 68cqh, 31rem);
-    --drum-slot-half: clamp(2.65rem, 9.6cqh, 3.85rem);
+    height: clamp(12.2rem, 72cqh, 32rem);
+    --drum-slot-half: calc(var(--sem-h) * 0.5);
     z-index: 15;
     pointer-events: auto;
 }
 
-/* Binari ottici architettonici incisi a sinistra verso il semaforo che sfumano a destra */
+/* Binari ottici esattamente a filo con bordo superiore e inferiore del semaforo 3D */
 .hab-right-panel::before,
 .hab-right-panel::after {
     content: "";
     position: absolute;
     left: 0;
-    right: 6%;
+    right: 4%;
     height: 1px;
-    background: linear-gradient(90deg, var(--border-strong) 0%, var(--border-strong) 64%, transparent 100%);
+    background: linear-gradient(90deg, var(--border-strong) 0%, var(--border-strong) 68%, transparent 100%);
     box-shadow: 0 1px 0 var(--wall-seam-hi);
-    opacity: 0.62;
+    opacity: 0.68;
     pointer-events: none;
     z-index: 20;
 }
@@ -1564,13 +1538,13 @@ button {
     top: calc(50% + var(--drum-slot-half));
 }
 
-/* Tacca di mira verticale terracotta: ancora meccanicamente il semaforo all'abitudine attiva */
+/* Tacca di mira verticale terracotta proporzionata all'altezza del semaforo */
 .cat-wheel-needle {
     position: absolute;
     left: 0;
     top: 50%;
-    width: clamp(3px, 0.85cqw, 4px);
-    height: clamp(1.65rem, 6.4cqh, 2.55rem);
+    width: clamp(3px, 0.9cqw, 4.2px);
+    height: calc(var(--sem-h) * 0.36);
     border-radius: var(--radius-pill);
     background: var(--accent);
     opacity: 0.94;
@@ -1671,10 +1645,10 @@ button {
 
 .cat-wheel-title {
     max-width: 100%;
-    font-size: clamp(1.58rem, min(8.6cqw, 6.4cqh), 2.55rem);
+    font-size: clamp(1.85rem, min(9.8cqw, 7.6cqh), 3.05rem);
     font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.03;
+    letter-spacing: -0.032em;
+    line-height: 1.01;
     color: var(--text-secondary);
     white-space: normal;
     text-wrap: balance;
@@ -1686,15 +1660,15 @@ button {
 }
 
 .cat-wheel-title.is-long {
-    font-size: clamp(1.24rem, min(6.4cqw, 4.8cqh), 1.88rem);
-    letter-spacing: -0.025em;
-    line-height: 1.07;
+    font-size: clamp(1.42rem, min(7.2cqw, 5.6cqh), 2.25rem);
+    letter-spacing: -0.026em;
+    line-height: 1.05;
 }
 
 .cat-wheel-title.is-xlong {
-    font-size: clamp(1.04rem, min(5.2cqw, 3.95cqh), 1.52rem);
+    font-size: clamp(1.16rem, min(5.9cqw, 4.55cqh), 1.82rem);
     letter-spacing: -0.02em;
-    line-height: 1.1;
+    line-height: 1.09;
 }
 
 .cat-wheel-item.is-centered .cat-wheel-title {
@@ -1706,8 +1680,9 @@ button {
     align-items: center;
     justify-content: flex-start;
     gap: 1.4cqw;
+    margin-top: 0.35cqh;
     font-family: var(--font-mono);
-    font-size: clamp(0.66rem, min(2.75cqw, 2.15cqh), 0.82rem);
+    font-size: clamp(0.7rem, min(2.9cqw, 2.3cqh), 0.88rem);
     font-weight: 600;
     letter-spacing: 0.09em;
     text-transform: uppercase;
@@ -1905,13 +1880,13 @@ button {
 /* Adattamento automatico su camere molto basse (smartphone landscape o tastiera aperta) */
 @container chamber (aspect-ratio > 1.15) {
     .hab-right-panel {
-        bottom: 62cqh;
-        height: clamp(5.5rem, 54cqh, 10rem);
-        --drum-slot-half: clamp(1.5rem, 14.5cqh, 2.1rem);
+        bottom: 60cqh;
+        height: clamp(6rem, 58cqh, 11rem);
+        --drum-slot-half: calc(var(--sem-h) * 0.5);
     }
 
     .sem-dot-rail {
-        height: clamp(5.5rem, 54cqh, 10rem);
+        height: clamp(6rem, 58cqh, 11rem);
     }
 
     .sem-rail-guide {

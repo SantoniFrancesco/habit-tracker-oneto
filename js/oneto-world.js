@@ -55,9 +55,10 @@ function getOnetoTabBounds(tabIdx) {
     const wf = Math.min(0.34, Math.max(0.14, onetoWorld.walkerW / Math.max(1, onetoWorld.stageW)));
     if (tabIdx === 0) {
         const maxX = Math.max(0.47, 0.94 - wf);
+        // Senza il palo del semaforo, Oneto può passeggiare liberamente su tutto il marciapiede dell'Habitat
         const minX = onetoWorld.chronoButtonActive
             ? Math.min(maxX, Math.max(0.66, (onetoWorld.chronoButtonX || 0.51) + 0.16))
-            : 0.43;
+            : 0.08;
         return { minX, maxX: Math.max(minX, maxX), wf };
     }
     const minX = tabIdx + 0.06;

@@ -79,8 +79,8 @@ function samplePeriodicNoise(grid, periodX, periodY, u, v) {
 export function getStaticGrainDataUrl() {
     if (cachedGrainDataUrl !== null) return cachedGrainDataUrl;
     try {
-        // Texture cemento architettonico continuo 320x320 seamless (spatolato minerale, grezzo ma elegante, zero effetto farinoso)
-        const size = 320;
+        // Cemento architettonico levigato minimale 256x256 seamless (opaco, fine, zero macchie e zero polvere)
+        const size = 256;
         const canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
@@ -88,67 +88,48 @@ export function getStaticGrainDataUrl() {
         const img = ctx.createImageData(size, size);
         const data = img.data;
 
-        const gWarpX = buildPeriodicNoiseGrid(4, 5, 10139);
-        const gWarpY = buildPeriodicNoiseGrid(5, 4, 42719);
-        const gCure = buildPeriodicNoiseGrid(2, 3, 13371);
-        const gSweep = buildPeriodicNoiseGrid(5, 7, 29413);
-        const gTrowel = buildPeriodicNoiseGrid(11, 17, 51827);
-        const gAgg1 = buildPeriodicNoiseGrid(31, 37, 77351);
-        const gAgg2 = buildPeriodicNoiseGrid(73, 79, 94117);
-        const gGrit = buildPeriodicNoiseGrid(149, 151, 61291);
+        const gVeil = buildPeriodicNoiseGrid(2, 2, 13371);
+        const gStone = buildPeriodicNoiseGrid(48, 48, 51827);
+        const gTooth = buildPeriodicNoiseGrid(112, 112, 94117);
 
         for (let y = 0; y < size; y++) {
-            const v0 = y / size;
+            const v = y / size;
             for (let x = 0; x < size; x++) {
-                const u0 = x / size;
-                // Leggera distorsione organica da spatolatura del cemento gettato
-                const wu = u0 + samplePeriodicNoise(gWarpX, 4, 5, u0, v0) * 0.045;
-                const wv = v0 + samplePeriodicNoise(gWarpY, 5, 4, u0, v0) * 0.032;
+                const u = x / size;
+                const nVeil = samplePeriodicNoise(gVeil, 2, 2, u, v);
+                const nStone = samplePeriodicNoise(gStone, 48, 48, u, v);
+                const nTooth = samplePeriodicNoise(gTooth, 112, 112, u, v);
 
-                const nCure = samplePeriodicNoise(gCure, 2, 3, wu, wv);
-                const nSweep = samplePeriodicNoise(gSweep, 5, 7, wu, wv);
-                const nTrowelRaw = samplePeriodicNoise(gTrowel, 11, 17, wu, wv);
-                const nTrowel = Math.sign(nTrowelRaw) * Math.pow(Math.abs(nTrowelRaw), 0.72);
-                const nAgg1 = samplePeriodicNoise(gAgg1, 31, 37, wu, wv);
-                const nAgg2 = samplePeriodicNoise(gAgg2, 73, 79, u0, v0);
-                const nGrit = samplePeriodicNoise(gGrit, 149, 151, u0, v0);
-
-                // Calcestruzzo faccia a vista: corpo minerale compatto + spatolatura secca, pochissima grana fine
-                const raw = nCure * 0.16 + nSweep * 0.16 + nTrowel * 0.24 + nAgg1 * 0.20 + nAgg2 * 0.16 + nGrit * 0.08;
+                // 80% grana lapidea fine e compatta + 20% velatura tonale impercettibile
+                const raw = nVeil * 0.20 + nStone * 0.38 + nTooth * 0.42;
                 const idx = (y * size + x) * 4;
 
                 if (raw < 0) {
-                    data[idx] = 42;
-                    data[idx + 1] = 35;
-                    data[idx + 2] = 29;
-                    data[idx + 3] = Math.min(180, Math.round(Math.pow(-raw, 0.85) * 240));
+                    data[idx] = 44;
+                    data[idx + 1] = 36;
+                    data[idx + 2] = 30;
+                    data[idx + 3] = Math.min(140, Math.round((-raw) * 195));
                 } else {
                     data[idx] = 255;
                     data[idx + 1] = 251;
                     data[idx + 2] = 245;
-                    data[idx + 3] = Math.min(145, Math.round(Math.pow(raw, 0.88) * 195));
+                    data[idx + 3] = Math.min(115, Math.round(raw * 155));
                 }
             }
         }
         ctx.putImageData(img, 0, 0);
 
-        // Micro-pori e piccoli inerti minerali radi del calcestruzzo gettato (organici, nessuna griglia)
+        // Pochissimi micro-pori minerali radi (14 su 256x256) per autenticità senza sporcare
         let poreSeed = 88213;
         const nextRand = () => {
             poreSeed = (Math.imul(poreSeed, 1664525) + 1013904223) >>> 0;
             return poreSeed / 4294967296;
         };
-        for (let p = 0; p < 55; p++) {
+        ctx.fillStyle = 'rgba(42, 34, 28, 0.26)';
+        for (let p = 0; p < 14; p++) {
             const px = Math.round(nextRand() * (size - 4)) + 2;
             const py = Math.round(nextRand() * (size - 4)) + 2;
-            const isLight = nextRand() > 0.68;
-            const pw = nextRand() > 0.72 ? 2 : 1;
-            const ph = nextRand() > 0.82 ? 2 : 1;
-            const alpha = (isLight ? (0.12 + nextRand() * 0.12) : (0.14 + nextRand() * 0.18)).toFixed(2);
-            ctx.fillStyle = isLight
-                ? `rgba(255, 250, 243, ${alpha})`
-                : `rgba(38, 31, 26, ${alpha})`;
-            ctx.fillRect(px, py, pw, ph);
+            ctx.fillRect(px, py, 1, 1);
         }
 
         cachedGrainDataUrl = canvas.toDataURL('image/png');

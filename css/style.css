@@ -197,14 +197,14 @@ button {
     bottom: 0;
     left: 0;
     width: 240%;
-    opacity: 0.18;
+    opacity: 0.095;
     background-repeat: repeat;
-    background-size: 360px 360px;
+    background-size: 256px 256px;
     transform: translate3d(0, 0, 0);
 }
 
 [data-theme="dark"] .wall-concrete-track {
-    opacity: 0.15;
+    opacity: 0.105;
 }
 
 .app-stage-shell.is-gliding .wall-concrete-track,
@@ -258,13 +258,13 @@ button {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.26;
+    opacity: 0.13;
     background-repeat: repeat;
-    background-size: 300px 300px;
+    background-size: 256px 256px;
 }
 
 [data-theme="dark"] .sidewalk-floor-concrete {
-    opacity: 0.22;
+    opacity: 0.14;
 }
 
 .sidewalk-ledge-shade {
@@ -355,13 +355,13 @@ button {
 .sidewalk-face-concrete {
     position: absolute;
     inset: 0;
-    opacity: 0.22;
+    opacity: 0.11;
     background-repeat: repeat;
-    background-size: 360px 360px;
+    background-size: 256px 256px;
 }
 
 [data-theme="dark"] .sidewalk-face-concrete {
-    opacity: 0.18;
+    opacity: 0.12;
 }
 
 /* Indicatore terracotta scorrevole sul bordo smussato della mattonella attiva */
